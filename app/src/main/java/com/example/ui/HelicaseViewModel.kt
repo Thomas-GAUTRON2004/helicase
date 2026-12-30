@@ -389,6 +389,112 @@ class HelicaseViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun dropToolAt(tool: TileType, pt: GridPoint) {
+        val state = _simState.value
+        if (pt.x !in 0 until state.level.width || pt.y !in 0 until state.level.height) return
+        if (pt == state.level.entry || pt == state.level.exit) return
+        if (tool !in state.level.allowedTools && tool != TileType.EMPTY) return
+        stopPlayback()
+
+        val newBoard = state.board.toMutableMap()
+        val placedDir = if (DnaSimulator.isAutoOrientableNode(tool)) {
+            DnaSimulator.inferNodeDirection(pt, state.level, newBoard, state.currentDirection)
+        } else {
+            state.currentDirection
+        }
+        val placedCell = GridCell(
+            type = tool,
+            direction = placedDir,
+            mirrored = state.currentMirrored
+        )
+        if (tool == TileType.EMPTY) {
+            if (!newBoard.containsKey(pt)) return
+            pushUndoSnapshot(state.board)
+            newBoard.remove(pt)
+        } else {
+            if (newBoard[pt] == placedCell) {
+                _simState.update { it.copy(selectedTool = tool, currentDirection = placedDir) }
+                return
+            }
+            pushUndoSnapshot(state.board)
+            newBoard[pt] = placedCell
+            if (tool == TileType.BELT || tool.name.startsWith("WRITER_")) {
+                DnaSimulator.autoOrientAdjacentNodes(newBoard, state.level, pt, placedDir)
+            }
+        }
+
+        _simState.update {
+            it.copy(
+                board = newBoard,
+                selectedTool = if (tool != TileType.EMPTY) tool else it.selectedTool,
+                currentDirection = if (DnaSimulator.isAutoOrientableNode(tool)) placedDir else it.currentDirection,
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = redoStack.isNotEmpty(),
+                activeTrace = null,
+                activeStepIndex = -1,
+                failedCaseResult = null,
+                isRunTapeMasked = false,
+                runDots = emptyList(),
+                focusedPreviewIndex = null,
+                previewPaths = computePreviewPaths(it.level, newBoard),
+                statusBanner = null
+            )
+        }
+        persistDraft()
+    }
+
+    fun moveCell(from: GridPoint, to: GridPoint?) {
+        val state = _simState.value
+        if (from == state.level.entry || from == state.level.exit) return
+        val moving = state.board[from] ?: return
+        if (to == from) return
+        if (to != null && (to.x !in 0 until state.level.width || to.y !in 0 until state.level.height)) return
+        if (to != null && (to == state.level.entry || to == state.level.exit)) return
+        stopPlayback()
+
+        val newBoard = state.board.toMutableMap()
+        pushUndoSnapshot(state.board)
+
+        if (to == null) {
+            // Dropped outside the board: delete the dragged piece cleanly.
+            newBoard.remove(from)
+        } else {
+            val targetExisting = newBoard[to]
+            newBoard.remove(from)
+            if (targetExisting != null && targetExisting.type != TileType.EMPTY) {
+                // Swap so dragging onto an occupied cell never accidentally loses a piece.
+                newBoard[from] = targetExisting
+            }
+            val placedDir = if (DnaSimulator.isAutoOrientableNode(moving.type)) {
+                DnaSimulator.inferNodeDirection(to, state.level, newBoard, moving.direction)
+            } else {
+                moving.direction
+            }
+            val movedCell = moving.copy(direction = placedDir)
+            newBoard[to] = movedCell
+            if (movedCell.type == TileType.BELT || movedCell.type.name.startsWith("WRITER_")) {
+                DnaSimulator.autoOrientAdjacentNodes(newBoard, state.level, to, placedDir)
+            }
+        }
+
+        _simState.update {
+            it.copy(
+                board = newBoard,
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = redoStack.isNotEmpty(),
+                activeTrace = null,
+                activeStepIndex = -1,
+                failedCaseResult = null,
+                isRunTapeMasked = false,
+                runDots = emptyList(),
+                focusedPreviewIndex = null,
+                previewPaths = computePreviewPaths(it.level, newBoard),
+                statusBanner = null
+            )
+        }
+        persistDraft()
+    }
+
     fun undo() {
         val prev = undoStack.removeLastOrNull() ?: return
         stopPlayback()

@@ -41,7 +41,7 @@ val BioAmberGlow = Color(0xFFFDE047)
 
 val TextPrimary = Color(0xFFF2F4F7)
 val TextSecondary = Color(0xFF9AA3B0)
-val TextMuted = Color(0xFF6B7482)
+val TextMuted = Color(0xFF8A93A3)          // relevé pour un contraste >= 4.5:1
 
 val StatusAccepted = Color(0xFF2EE58B)
 val StatusRejected = Color(0xFFFF6B6B)

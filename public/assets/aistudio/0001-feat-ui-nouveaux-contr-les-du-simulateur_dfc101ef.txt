@@ -1,0 +1,646 @@
+From 876c87a1babe5852b92b5261f6c8a76a9b0be5f8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 16:01:08 +0000
+Subject: [PATCH] =?UTF-8?q?feat(ui):=20nouveaux=20contr=C3=B4les=20du=20si?=
+ =?UTF-8?q?mulateur?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Dock flottante pour Annuler/Rétablir/Effacer, Test et Exécuter
+- Panneau d'exécution (RunHud) plus compact, progression en segments
+- Animations de ressort à l'appui et transitions glissantes
+- Les testTag existants sont conservés
+---
+ .../com/example/ui/components/SimControls.kt  | 427 ++++++++++++++++++
+ .../com/example/ui/screens/SimulatorScreen.kt | 138 ++----
+ 2 files changed, 475 insertions(+), 90 deletions(-)
+ create mode 100644 app/src/main/java/com/example/ui/components/SimControls.kt
+
+diff --git a/app/src/main/java/com/example/ui/components/SimControls.kt b/app/src/main/java/com/example/ui/components/SimControls.kt
+new file mode 100644
+index 0000000..e79cbe9
+--- /dev/null
++++ b/app/src/main/java/com/example/ui/components/SimControls.kt
+@@ -0,0 +1,427 @@
++package com.example.ui.components
++
++import androidx.compose.animation.AnimatedContent
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.spring
++import androidx.compose.animation.core.tween
++import androidx.compose.animation.fadeIn
++import androidx.compose.animation.fadeOut
++import androidx.compose.animation.slideInVertically
++import androidx.compose.animation.slideOutVertically
++import androidx.compose.animation.togetherWith
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.interaction.collectIsPressedAsState
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.automirrored.filled.Redo
++import androidx.compose.material.icons.automirrored.filled.Undo
++import androidx.compose.material.icons.outlined.Backspace
++import androidx.compose.material.icons.outlined.Lock
++import androidx.compose.material.icons.outlined.Replay
++import androidx.compose.material.icons.outlined.Science
++import androidx.compose.material.icons.outlined.SkipNext
++import androidx.compose.material.icons.outlined.Stop
++import androidx.compose.material.icons.rounded.PlayArrow
++import androidx.compose.material3.Icon
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.composed
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.platform.testTag
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import com.example.ui.theme.AbyssBackground
++import com.example.ui.theme.BioCyan
++import com.example.ui.theme.BioCyanGlow
++import com.example.ui.theme.JetBrainsMonoFontFamily
++import com.example.ui.theme.LabBorder
++import com.example.ui.theme.LabBorderSoft
++import com.example.ui.theme.LabSurface
++import com.example.ui.theme.LabSurfaceElevated
++import com.example.ui.theme.PrimaryPillText
++import com.example.ui.theme.PrimaryPillWhite
++import com.example.ui.theme.StatusAccepted
++import com.example.ui.theme.StatusRejected
++import com.example.ui.theme.TextMuted
++import com.example.ui.theme.TextPrimary
++import com.example.ui.theme.TextSecondary
++
++private val DockShape = RoundedCornerShape(30.dp)
++
++/** Bouton qui se contracte légèrement à l'appui, sans ripple, avec un ressort. */
++fun Modifier.pressScale(enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
++    val interaction = remember { MutableInteractionSource() }
++    val pressed by interaction.collectIsPressedAsState()
++    val scale by animateFloatAsState(
++        targetValue = if (pressed && enabled) 0.93f else 1f,
++        animationSpec = spring(dampingRatio = 0.5f, stiffness = 700f),
++        label = "pressScale"
++    )
++    this
++        .graphicsLayer { scaleX = scale; scaleY = scale }
++        .clickable(
++            interactionSource = interaction,
++            indication = null,
++            enabled = enabled,
++            onClick = onClick
++        )
++}
++
++@Composable
++fun DockIconButton(
++    icon: ImageVector,
++    description: String,
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++    enabled: Boolean = true,
++    active: Boolean = false,
++    accent: Color = PrimaryPillWhite
++) {
++    val bg by animateColorAsState(
++        if (active) accent.copy(alpha = 0.16f) else Color.Transparent,
++        label = "dockBg"
++    )
++    val tint by animateColorAsState(
++        when {
++            !enabled -> TextMuted.copy(alpha = 0.5f)
++            active -> accent
++            else -> TextPrimary
++        },
++        label = "dockTint"
++    )
++    Box(
++        contentAlignment = Alignment.Center,
++        modifier = modifier
++            .size(48.dp)
++            .clip(CircleShape)
++            .background(bg)
++            .semantics { contentDescription = description }
++            .pressScale(enabled = enabled, onClick = onClick)
++    ) {
++        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
++    }
++}
++
++@Composable
++private fun GhostPill(
++    label: String,
++    icon: ImageVector,
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier
++) {
++    Row(
++        verticalAlignment = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.Center,
++        modifier = modifier
++            .height(56.dp)
++            .clip(CircleShape)
++            .background(LabSurfaceElevated)
++            .border(1.dp, LabBorder, CircleShape)
++            .pressScale(onClick = onClick)
++    ) {
++        Icon(icon, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(18.dp))
++        Spacer(Modifier.width(8.dp))
++        Text(label, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
++    }
++}
++
++/** Action principale : dégradé cyan, légère réduction à l'appui. */
++@Composable
++private fun ExecuteButton(
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier
++) {
++    Row(
++        verticalAlignment = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.Center,
++        modifier = modifier
++            .height(56.dp)
++            .clip(CircleShape)
++            .background(Brush.horizontalGradient(listOf(BioCyan, BioCyanGlow)))
++            .pressScale(onClick = onClick)
++    ) {
++        Icon(
++            Icons.Rounded.PlayArrow,
++            contentDescription = null,
++            tint = AbyssBackground,
++            modifier = Modifier.size(24.dp)
++        )
++        Spacer(Modifier.width(4.dp))
++        Text(
++            "Exécuter",
++            color = AbyssBackground,
++            fontWeight = FontWeight.Bold,
++            fontSize = 16.sp
++        )
++    }
++}
++
++/** Dock fixe sous le plateau : outils d'édition en haut, actions en bas. */
++@Composable
++fun ControlDock(
++    canUndo: Boolean,
++    canRedo: Boolean,
++    eraserActive: Boolean,
++    onUndo: () -> Unit,
++    onRedo: () -> Unit,
++    onToggleEraser: () -> Unit,
++    onTest: () -> Unit,
++    onExecute: () -> Unit,
++    modifier: Modifier = Modifier
++) {
++    Column(
++        modifier = modifier
++            .fillMaxWidth()
++            .clip(DockShape)
++            .background(LabSurface.copy(alpha = 0.94f))
++            .border(1.dp, LabBorderSoft, DockShape)
++            .padding(10.dp),
++        verticalArrangement = Arrangement.spacedBy(8.dp)
++    ) {
++        Row(
++            modifier = Modifier.fillMaxWidth(),
++            verticalAlignment = Alignment.CenterVertically,
++            horizontalArrangement = Arrangement.SpaceBetween
++        ) {
++            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
++                DockIconButton(
++                    icon = Icons.AutoMirrored.Filled.Undo,
++                    description = "Annuler",
++                    enabled = canUndo,
++                    onClick = onUndo
++                )
++                DockIconButton(
++                    icon = Icons.AutoMirrored.Filled.Redo,
++                    description = "Rétablir",
++                    enabled = canRedo,
++                    onClick = onRedo
++                )
++            }
++            DockIconButton(
++                icon = Icons.Outlined.Backspace,
++                description = "Effacer",
++                active = eraserActive,
++                accent = StatusRejected,
++                onClick = onToggleEraser,
++                modifier = Modifier.testTag("tool_empty")
++            )
++        }
++
++        Row(
++            modifier = Modifier.fillMaxWidth(),
++            horizontalArrangement = Arrangement.spacedBy(10.dp)
++        ) {
++            GhostPill(
++                label = "Test",
++                icon = Icons.Outlined.Science,
++                onClick = onTest,
++                modifier = Modifier
++                    .weight(1f)
++                    .testTag("play_single_button")
++            )
++            ExecuteButton(
++                onClick = onExecute,
++                modifier = Modifier
++                    .weight(1.5f)
++                    .testTag("verify_all_button")
++            )
++        }
++    }
++}
++
++/** Panneau pendant l'exécution, plus compact, avec une progression en segments. */
++@Composable
++fun RunHud(
++    title: String,
++    status: String,
++    failed: Boolean,
++    speedLabel: String,
++    dots: List<Boolean?>,
++    showSkip: Boolean,
++    tape: @Composable (Modifier) -> Unit,
++    onCycleSpeed: () -> Unit,
++    onSkip: () -> Unit,
++    onStop: () -> Unit,
++    onReplay: () -> Unit,
++    onDismiss: () -> Unit,
++    modifier: Modifier = Modifier
++) {
++    val borderColor by animateColorAsState(
++        if (failed) StatusRejected.copy(alpha = 0.5f) else LabBorderSoft,
++        label = "hudBorder"
++    )
++    Column(
++        modifier = modifier
++            .fillMaxWidth()
++            .clip(DockShape)
++            .background(LabSurface.copy(alpha = 0.94f))
++            .border(1.dp, borderColor, DockShape)
++            .padding(16.dp),
++        verticalArrangement = Arrangement.spacedBy(14.dp)
++    ) {
++        Row(
++            modifier = Modifier.fillMaxWidth(),
++            verticalAlignment = Alignment.CenterVertically
++        ) {
++            Column(modifier = Modifier.weight(1f)) {
++                Text(
++                    text = status,
++                    color = if (failed) StatusRejected else TextSecondary,
++                    fontWeight = if (failed) FontWeight.Bold else FontWeight.Normal,
++                    fontSize = 12.sp
++                )
++                AnimatedContent(
++                    targetState = title,
++                    transitionSpec = {
++                        (fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 2 }) togetherWith
++                            (fadeOut(tween(120)) + slideOutVertically(tween(160)) { -it / 2 })
++                    },
++                    label = "hudTitle"
++                ) { t ->
++                    Text(
++                        text = t,
++                        color = TextPrimary,
++                        fontWeight = FontWeight.Bold,
++                        fontSize = 20.sp
++                    )
++                }
++            }
++
++            if (failed) {
++                DockIconButton(
++                    icon = Icons.Outlined.Replay,
++                    description = "Rejouer",
++                    onClick = onReplay,
++                    modifier = Modifier.testTag("replay_failure_button")
++                )
++                Spacer(Modifier.width(6.dp))
++                Box(
++                    contentAlignment = Alignment.Center,
++                    modifier = Modifier
++                        .height(44.dp)
++                        .clip(CircleShape)
++                        .background(PrimaryPillWhite)
++                        .pressScale(onClick = onDismiss)
++                        .padding(horizontal = 22.dp)
++                        .testTag("dismiss_failure_button")
++                ) {
++                    Text("OK", color = PrimaryPillText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
++                }
++            } else {
++                Box(
++                    contentAlignment = Alignment.Center,
++                    modifier = Modifier
++                        .height(40.dp)
++                        .clip(CircleShape)
++                        .background(LabSurfaceElevated)
++                        .border(1.dp, LabBorder, CircleShape)
++                        .pressScale(onClick = onCycleSpeed)
++                        .padding(horizontal = 12.dp)
++                        .testTag("speed_toggle_button")
++                ) {
++                    Text(
++                        speedLabel,
++                        fontFamily = JetBrainsMonoFontFamily,
++                        fontWeight = FontWeight.Bold,
++                        fontSize = 12.sp,
++                        color = TextPrimary
++                    )
++                }
++                if (showSkip) {
++                    Spacer(Modifier.width(6.dp))
++                    DockIconButton(
++                        icon = Icons.Outlined.SkipNext,
++                        description = "Voir les résultats",
++                        onClick = onSkip,
++                        modifier = Modifier.testTag("skip_run_button")
++                    )
++                }
++                DockIconButton(
++                    icon = Icons.Outlined.Stop,
++                    description = "Arrêter",
++                    accent = StatusRejected,
++                    active = true,
++                    onClick = onStop,
++                    modifier = Modifier.testTag("stop_run_button")
++                )
++            }
++        }
++
++        // Ruban 5' -> 3' fourni par l'appelant (gère le masquage des tests cachés)
++        Row(
++            modifier = Modifier.fillMaxWidth(),
++            verticalAlignment = Alignment.CenterVertically,
++            horizontalArrangement = Arrangement.spacedBy(10.dp)
++        ) {
++            Text("5'", fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, color = TextMuted)
++            tape(Modifier.weight(1f))
++            Text("3'", fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, color = TextMuted)
++        }
++
++        if (dots.isNotEmpty()) {
++            Row(
++                modifier = Modifier.fillMaxWidth(),
++                horizontalArrangement = Arrangement.spacedBy(3.dp),
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                dots.forEach { res ->
++                    val segment by animateColorAsState(
++                        when (res) {
++                            true -> StatusAccepted
++                            false -> StatusRejected
++                            null -> Color(0xFF38404C)
++                        },
++                        animationSpec = tween(250),
++                        label = "segment"
++                    )
++                    Box(
++                        modifier = Modifier
++                            .weight(1f)
++                            .height(6.dp)
++                            .clip(CircleShape)
++                            .background(segment)
++                    )
++                }
++            }
++        }
++    }
++}
++
++/** Affichage d'un test caché : cadenas et points, sans révéler la chaîne. */
++@Composable
++fun MaskedTape(modifier: Modifier = Modifier) {
++    Row(
++        modifier = modifier,
++        verticalAlignment = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.spacedBy(6.dp)
++    ) {
++        Icon(Icons.Outlined.Lock, contentDescription = "Caché", tint = TextMuted, modifier = Modifier.size(15.dp))
++        Text("••••", fontFamily = JetBrainsMonoFontFamily, fontSize = 13.sp, color = TextMuted)
++    }
++}
+diff --git a/app/src/main/java/com/example/ui/screens/SimulatorScreen.kt b/app/src/main/java/com/example/ui/screens/SimulatorScreen.kt
+index a665d3c..13b0bd7 100644
+--- a/app/src/main/java/com/example/ui/screens/SimulatorScreen.kt
++++ b/app/src/main/java/com/example/ui/screens/SimulatorScreen.kt
+@@ -3,6 +3,9 @@ package com.example.ui.screens
+ import androidx.compose.animation.AnimatedContent
+ import androidx.compose.animation.fadeIn
+ import androidx.compose.animation.fadeOut
++import androidx.compose.animation.slideInVertically
++import androidx.compose.animation.slideOutVertically
++import androidx.compose.animation.core.tween
+ import androidx.compose.animation.togetherWith
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.border
+@@ -77,7 +80,10 @@ import com.example.ui.components.DnaBoardCanvas
+ import com.example.ui.components.DnaTapeRibbon
+ import com.example.ui.components.ExamplesBottomSheet
+ import com.example.ui.components.ExportCodeDialog
++import com.example.ui.components.ControlDock
+ import com.example.ui.components.ImportCodeDialog
++import com.example.ui.components.MaskedTape
++import com.example.ui.components.RunHud
+ import com.example.ui.components.QuickToolsSheet
+ import com.example.ui.components.ToolPaletteBar
+ import com.example.ui.components.highlightBasesInText
+@@ -254,7 +260,10 @@ fun SimulatorScreen(
+         val showAssayCard = state.isPlaying || state.failedCaseResult != null
+         AnimatedContent(
+             targetState = showAssayCard,
+-            transitionSpec = { fadeIn() togetherWith fadeOut() },
++            transitionSpec = {
++                (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 6 }) togetherWith
++                    (fadeOut(tween(140)) + slideOutVertically(tween(200)) { it / 6 })
++            },
+             label = "bottomControlsSwap"
+         ) { showingAssay ->
+             if (showingAssay) {
+@@ -269,26 +278,39 @@ fun SimulatorScreen(
+                     }
+                 } else null
+ 
+-                RunningAssayPanel(
+-                    phaseLabel = if (state.runTotalCount > 0) "${state.runCurrentIndex}/${state.runTotalCount}" else "",
+-                    subtitle = when {
++                RunHud(
++                    title = if (state.runTotalCount > 0) "${state.runCurrentIndex}/${state.runTotalCount}" else "—",
++                    status = when {
+                         failed != null && !state.isPlaying -> "✗ ${failBadge ?: "Échec"}"
+-                        state.isBatchAnimating -> "Run"
++                        state.isBatchAnimating -> "Exécution"
+                         else -> "Test"
+                     },
+-                    isFailureHeld = failed != null && !state.isPlaying,
+-                    tapeMasked = state.isRunTapeMasked || (failed?.testCase?.isHidden == true),
+-                    currentTape = if (failed != null && !state.isPlaying) failed.testCase.input else (state.activeStep?.tape ?: state.customTestInput),
++                    failed = failed != null && !state.isPlaying,
+                     speedLabel = state.speed.label,
+                     dots = state.runDots,
+                     showSkip = state.isBatchAnimating,
++                    tape = { mod ->
++                        val hidden = state.isRunTapeMasked || (failed?.testCase?.isHidden == true)
++                        if (hidden) {
++                            MaskedTape(mod)
++                        } else {
++                            DnaTapeRibbon(
++                                tape = if (failed != null && !state.isPlaying) failed.testCase.input
++                                else (state.activeStep?.tape ?: state.customTestInput),
++                                beadSize = 24.dp,
++                                solid = true,
++                                dashedEmpty = true,
++                                emptyLabel = "vide",
++                                modifier = mod
++                            )
++                        }
++                    },
+                     onCycleSpeed = onCycleSpeed,
+                     onSkip = onSkipToResults,
+                     onStop = onStop,
+                     onReplay = onReplayFailure,
+-                    onDismissFail = onDismissFailure,
++                    onDismiss = onDismissFailure,
+                     modifier = Modifier
+-                        .fillMaxWidth()
+                         .padding(horizontal = 14.dp)
+                         .padding(bottom = 12.dp)
+                 )
+@@ -306,88 +328,24 @@ fun SimulatorScreen(
+ 
+                     Spacer(Modifier.height(10.dp))
+ 
+-                    val isEraserActive = state.selectedTool == TileType.EMPTY
+-                    Row(
+-                        modifier = Modifier
+-                            .fillMaxWidth()
+-                            .padding(horizontal = 14.dp),
+-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+-                    ) {
+-                        DarkPillButton(
+-                            label = "Annuler",
+-                            icon = Icons.AutoMirrored.Filled.Undo,
+-                            enabled = state.canUndo,
+-                            onClick = onUndo,
+-                            modifier = Modifier.weight(1f)
+-                        )
+-                        DarkPillButton(
+-                            label = "Rétablir",
+-                            icon = Icons.AutoMirrored.Filled.Redo,
+-                            enabled = state.canRedo,
+-                            onClick = onRedo,
+-                            modifier = Modifier.weight(1f)
+-                        )
+-                        DarkPillButton(
+-                            label = "Effacer",
+-                            icon = Icons.Outlined.Backspace,
+-                            active = isEraserActive,
+-                            activeAccent = StatusRejected,
+-                            onClick = {
+-                                if (isEraserActive) onSelectTool(TileType.BELT) else onSelectTool(TileType.EMPTY)
+-                            },
+-                            modifier = Modifier
+-                                .weight(1f)
+-                                .testTag("tool_empty")
+-                        )
+-                    }
+-
+-                    Spacer(Modifier.height(8.dp))
+-
+-                    Row(
++                    ControlDock(
++                        canUndo = state.canUndo,
++                        canRedo = state.canRedo,
++                        eraserActive = state.selectedTool == TileType.EMPTY,
++                        onUndo = onUndo,
++                        onRedo = onRedo,
++                        onToggleEraser = {
++                            if (state.selectedTool == TileType.EMPTY) onSelectTool(TileType.BELT)
++                            else onSelectTool(TileType.EMPTY)
++                        },
++                        onTest = { onPlaySingle(null) },
++                        onExecute = {
++                            if (state.level.isSandbox) onPlaySingle(null) else onRunAllTests()
++                        },
+                         modifier = Modifier
+-                            .fillMaxWidth()
+                             .padding(horizontal = 14.dp)
+-                            .padding(bottom = 10.dp),
+-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+-                    ) {
+-                        DarkPillButton(
+-                            label = "Test",
+-                            icon = Icons.Outlined.Science,
+-                            height = 52.dp,
+-                            onClick = { onPlaySingle(null) },
+-                            modifier = Modifier
+-                                .weight(0.95f)
+-                                .testTag("play_single_button")
+-                        )
+-
+-                        Row(
+-                            verticalAlignment = Alignment.CenterVertically,
+-                            horizontalArrangement = Arrangement.Center,
+-                            modifier = Modifier
+-                                .weight(1.45f)
+-                                .height(52.dp)
+-                                .clip(CircleShape)
+-                                .background(PrimaryPillWhite)
+-                                .clickable {
+-                                    if (state.level.isSandbox) onPlaySingle(null) else onRunAllTests()
+-                                }
+-                                .testTag("verify_all_button")
+-                        ) {
+-                            Icon(
+-                                imageVector = Icons.Outlined.PlayArrow,
+-                                contentDescription = null,
+-                                tint = PrimaryPillText,
+-                                modifier = Modifier.size(22.dp)
+-                            )
+-                            Spacer(Modifier.width(6.dp))
+-                            Text(
+-                                text = "Exécuter",
+-                                color = PrimaryPillText,
+-                                fontWeight = FontWeight.Bold,
+-                                fontSize = 16.sp
+-                            )
+-                        }
+-                    }
++                            .padding(bottom = 10.dp)
++                    )
+                 }
+             }
+         }
+-- 
+2.43.0
+

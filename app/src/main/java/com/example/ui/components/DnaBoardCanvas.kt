@@ -8,7 +8,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
@@ -17,11 +18,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -29,7 +34,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -95,11 +106,32 @@ fun DnaBoardCanvas(
     showPreviewPaths: Boolean = false,
     focusedPreviewIndex: Int? = null,
     isEditingPorts: Boolean = false,
+    dragHoverCell: GridPoint? = null,
+    dragPreviewCell: GridCell? = null,
+    dragSourceCell: GridPoint? = null,
+    dragLockedTarget: Boolean = false,
+    onBoardBoundsChanged: (Rect) -> Unit = {},
+    onBoardCellDragStart: (from: GridPoint, cell: GridCell, pointerInRoot: Offset) -> Unit = { _, _, _ -> },
+    onBoardToolDragStart: (tool: TileType, pointerInRoot: Offset) -> Unit = { _, _ -> },
+    onBoardDragMove: (pointerInRoot: Offset) -> Unit = {},
+    onBoardDragEnd: () -> Unit = {},
     onCellTap: (GridPoint) -> Unit,
     onBeltDrag: (from: GridPoint?, to: GridPoint, direction: Direction) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
+    val haptics = LocalHapticFeedback.current
+    val curBoard by rememberUpdatedState(board)
+    val curSelectedTool by rememberUpdatedState(selectedTool)
+    val curLevel by rememberUpdatedState(level)
+    val curOnCellTap by rememberUpdatedState(onCellTap)
+    val curOnBeltDrag by rememberUpdatedState(onBeltDrag)
+    val curOnBoundsChanged by rememberUpdatedState(onBoardBoundsChanged)
+    val curOnCellDragStart by rememberUpdatedState(onBoardCellDragStart)
+    val curOnToolDragStart by rememberUpdatedState(onBoardToolDragStart)
+    val curOnDragMove by rememberUpdatedState(onBoardDragMove)
+    val curOnDragEnd by rememberUpdatedState(onBoardDragEnd)
+    var boardBoundsInRoot by remember { mutableStateOf(Rect.Zero) }
     val infiniteTransition = rememberInfiniteTransition(label = "trackDots")
     val flowPhase by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -130,62 +162,168 @@ fun DnaBoardCanvas(
         Canvas(
             modifier = Modifier
                 .size(boardWidth, boardHeight)
+                .onGloballyPositioned { coords ->
+                    val rect = coords.boundsInRoot()
+                    boardBoundsInRoot = rect
+                    curOnBoundsChanged(rect)
+                }
                 .clip(slabShape)
                 .background(BoardSubstrate)
                 .testTag("dna_board_canvas")
                 .semantics {
                     contentDescription = "Grille ADN ${level.width} par ${level.height}"
                 }
-                .pointerInput(level.id, level.width, level.height, selectedTool, isEditingPorts) {
+                .pointerInput(level.id, level.width, level.height, isEditingPorts) {
                     detectTapGestures { offset ->
                         val cellW = size.width / level.width.toFloat()
                         val cellH = size.height / level.height.toFloat()
                         val gx = (offset.x / cellW).toInt().coerceIn(0, level.width - 1)
                         val gy = (offset.y / cellH).toInt().coerceIn(0, level.height - 1)
-                        onCellTap(GridPoint(gx, gy))
+                        curOnCellTap(GridPoint(gx, gy))
                     }
                 }
-                .pointerInput(level.id, level.width, level.height, selectedTool, isEditingPorts) {
-                    if (!isEditingPorts && (selectedTool == TileType.BELT || selectedTool == TileType.EMPTY)) {
-                        detectDragGestures(
-                            onDragStart = { offset ->
-                                val cellW = size.width / level.width.toFloat()
-                                val cellH = size.height / level.height.toFloat()
-                                val pt = GridPoint(
-                                    (offset.x / cellW).toInt().coerceIn(0, level.width - 1),
-                                    (offset.y / cellH).toInt().coerceIn(0, level.height - 1)
-                                )
-                                lastDraggedCell = pt
-                                if (selectedTool == TileType.EMPTY) onCellTap(pt)
-                            },
-                            onDragEnd = { lastDraggedCell = null },
-                            onDragCancel = { lastDraggedCell = null },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                val cellW = size.width / level.width.toFloat()
-                                val cellH = size.height / level.height.toFloat()
-                                val pt = GridPoint(
-                                    (change.position.x / cellW).toInt().coerceIn(0, level.width - 1),
-                                    (change.position.y / cellH).toInt().coerceIn(0, level.height - 1)
-                                )
-                                val prev = lastDraggedCell
-                                if (prev != null && prev != pt) {
-                                    if (selectedTool == TileType.EMPTY) {
-                                        onCellTap(pt)
-                                    } else {
-                                        val dx = pt.x - prev.x
-                                        val dy = pt.y - prev.y
-                                        val dir = if (abs(dx) >= abs(dy)) {
-                                            if (dx > 0) Direction.EAST else Direction.WEST
-                                        } else {
-                                            if (dy > 0) Direction.SOUTH else Direction.NORTH
+                .pointerInput(level.id, level.width, level.height, isEditingPorts) {
+                    if (!isEditingPorts) {
+                        val touchSlop = viewConfiguration.touchSlop
+                        val longPressMs = 220L
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val cellW = size.width / level.width.toFloat()
+                            val cellH = size.height / level.height.toFloat()
+                            fun pointAt(pos: Offset) = GridPoint(
+                                (pos.x / cellW).toInt().coerceIn(0, level.width - 1),
+                                (pos.y / cellH).toInt().coerceIn(0, level.height - 1)
+                            )
+
+                            val startPt = pointAt(down.position)
+                            val lvl = curLevel
+                            val startCell = curBoard[startPt]?.takeIf {
+                                it.type != TileType.EMPTY && startPt != lvl.entry && startPt != lvl.exit
+                            }
+                            val tool = curSelectedTool
+                            val downTime = System.currentTimeMillis()
+
+                            // Mode: 0 = undecided, 1 = move/drop drag, 2 = belt/erase draw
+                            var mode = 0
+                            var lastPos = down.position
+                            var prevBeltPt = startPt
+
+                            if (tool == TileType.EMPTY) {
+                                // Wait for drag slop before erasing sequence
+                                while (mode == 0) {
+                                    val event = awaitPointerEvent(PointerEventPass.Main)
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    if (change == null || change.changedToUpIgnoreConsumed()) return@awaitEachGesture
+                                    lastPos = change.position
+                                    if ((lastPos - down.position).getDistance() > touchSlop) {
+                                        mode = 2
+                                        change.consume()
+                                        curOnCellTap(startPt)
+                                        val pt = pointAt(lastPos)
+                                        if (pt != prevBeltPt) {
+                                            curOnCellTap(pt)
+                                            prevBeltPt = pt
                                         }
-                                        onBeltDrag(prev, pt, dir)
                                     }
-                                    lastDraggedCell = pt
+                                }
+                            } else if (tool == TileType.BELT) {
+                                while (mode == 0) {
+                                    val remaining = if (startCell != null) {
+                                        (longPressMs - (System.currentTimeMillis() - downTime)).coerceAtLeast(1L)
+                                    } else {
+                                        Long.MAX_VALUE
+                                    }
+                                    val event = if (startCell != null) {
+                                        withTimeoutOrNull(remaining) {
+                                            awaitPointerEvent(PointerEventPass.Main)
+                                        }
+                                    } else {
+                                        awaitPointerEvent(PointerEventPass.Main)
+                                    }
+                                    if (event == null && startCell != null) {
+                                        // Hold on placed element: lift it into move mode!
+                                        mode = 1
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        curOnCellDragStart(startPt, startCell, boardBoundsInRoot.topLeft + lastPos)
+                                        break
+                                    }
+                                    val change = event?.changes?.firstOrNull { it.id == down.id }
+                                    if (change == null || change.changedToUpIgnoreConsumed()) return@awaitEachGesture
+                                    lastPos = change.position
+                                    if ((lastPos - down.position).getDistance() > touchSlop) {
+                                        mode = 2
+                                        change.consume()
+                                        val pt = pointAt(lastPos)
+                                        if (pt != prevBeltPt) {
+                                            val dx = pt.x - prevBeltPt.x
+                                            val dy = pt.y - prevBeltPt.y
+                                            val dir = if (abs(dx) >= abs(dy)) {
+                                                if (dx > 0) Direction.EAST else Direction.WEST
+                                            } else {
+                                                if (dy > 0) Direction.SOUTH else Direction.NORTH
+                                            }
+                                            curOnBeltDrag(prevBeltPt, pt, dir)
+                                            prevBeltPt = pt
+                                        }
+                                    }
+                                }
+                            } else {
+                                // Node tool selected (junction, writer, bridge): drag immediately moves placed cell or drags new tool
+                                while (mode == 0) {
+                                    val event = awaitPointerEvent(PointerEventPass.Main)
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    if (change == null || change.changedToUpIgnoreConsumed()) return@awaitEachGesture
+                                    lastPos = change.position
+                                    if ((lastPos - down.position).getDistance() > touchSlop) {
+                                        mode = 1
+                                        change.consume()
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (startCell != null) {
+                                            curOnCellDragStart(startPt, startCell, boardBoundsInRoot.topLeft + lastPos)
+                                        } else {
+                                            curOnToolDragStart(tool, boardBoundsInRoot.topLeft + lastPos)
+                                        }
+                                    }
                                 }
                             }
-                        )
+
+                            lastDraggedCell = prevBeltPt
+                            var done = false
+                            while (!done) {
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null || change.changedToUpIgnoreConsumed()) {
+                                    change?.consume()
+                                    if (mode == 1) curOnDragEnd()
+                                    lastDraggedCell = null
+                                    done = true
+                                } else {
+                                    change.consume()
+                                    lastPos = change.position
+                                    if (mode == 1) {
+                                        curOnDragMove(boardBoundsInRoot.topLeft + lastPos)
+                                    } else {
+                                        val pt = pointAt(lastPos)
+                                        if (pt != prevBeltPt) {
+                                            if (tool == TileType.EMPTY) {
+                                                curOnCellTap(pt)
+                                            } else {
+                                                val dx = pt.x - prevBeltPt.x
+                                                val dy = pt.y - prevBeltPt.y
+                                                val dir = if (abs(dx) >= abs(dy)) {
+                                                    if (dx > 0) Direction.EAST else Direction.WEST
+                                                } else {
+                                                    if (dy > 0) Direction.SOUTH else Direction.NORTH
+                                                }
+                                                curOnBeltDrag(prevBeltPt, pt, dir)
+                                            }
+                                            prevBeltPt = pt
+                                            lastDraggedCell = pt
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
         ) {
@@ -222,7 +360,7 @@ fun DnaBoardCanvas(
             // 3) Draw all belt pipes & bridges first (under node discs so joints look razor crisp!)
             board.forEach { (pt, cell) ->
                 if (pt.x !in 0 until level.width || pt.y !in 0 until level.height ||
-                    pt == level.entry || pt == level.exit
+                    pt == level.entry || pt == level.exit || pt == dragSourceCell
                 ) return@forEach
                 val center = Offset((pt.x + 0.5f) * cellW, (pt.y + 0.5f) * cellH)
 
@@ -274,7 +412,7 @@ fun DnaBoardCanvas(
             // 4) Draw Node Discs (Branches & Writers) on top of tracks
             board.forEach { (pt, cell) ->
                 if (pt.x !in 0 until level.width || pt.y !in 0 until level.height ||
-                    pt == level.entry || pt == level.exit
+                    pt == level.entry || pt == level.exit || pt == dragSourceCell
                 ) return@forEach
                 val center = Offset((pt.x + 0.5f) * cellW, (pt.y + 0.5f) * cellH)
 
@@ -480,6 +618,56 @@ fun DnaBoardCanvas(
                     measured,
                     topLeft = Offset(pCenter.x - measured.size.width / 2f, pCenter.y - measured.size.height / 2f)
                 )
+            }
+
+            // 8) Drag-and-drop source outline & target drop highlight + live auto-oriented ghost preview
+            if (dragSourceCell != null && dragSourceCell != dragHoverCell) {
+                val srcTopLeft = Offset(dragSourceCell.x * cellW + unit * 0.08f, dragSourceCell.y * cellH + unit * 0.08f)
+                val srcSize = Size(cellW - unit * 0.16f, cellH - unit * 0.16f)
+                drawRoundRect(
+                    color = BoardGridDot.copy(alpha = 0.7f),
+                    topLeft = srcTopLeft,
+                    size = srcSize,
+                    cornerRadius = CornerRadius(unit * 0.18f, unit * 0.18f),
+                    style = Stroke(
+                        width = unit * 0.045f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(unit * 0.14f, unit * 0.1f), 0f)
+                    )
+                )
+            }
+
+            if (dragHoverCell != null) {
+                val pad = unit * 0.05f
+                val targetTopLeft = Offset(dragHoverCell.x * cellW + pad, dragHoverCell.y * cellH + pad)
+                val targetSize = Size(cellW - pad * 2f, cellH - pad * 2f)
+                val highlightColor = if (dragLockedTarget) StatusRejected else BioCyan
+                drawRoundRect(
+                    color = highlightColor.copy(alpha = 0.16f),
+                    topLeft = targetTopLeft,
+                    size = targetSize,
+                    cornerRadius = CornerRadius(unit * 0.22f, unit * 0.22f)
+                )
+                drawRoundRect(
+                    color = highlightColor.copy(alpha = 0.9f),
+                    topLeft = targetTopLeft,
+                    size = targetSize,
+                    cornerRadius = CornerRadius(unit * 0.22f, unit * 0.22f),
+                    style = Stroke(width = unit * 0.055f)
+                )
+
+                if (!dragLockedTarget && dragPreviewCell != null) {
+                    val center = Offset((dragHoverCell.x + 0.5f) * cellW, (dragHoverCell.y + 0.5f) * cellH)
+                    drawDropPreviewCell(
+                        cell = dragPreviewCell,
+                        center = center,
+                        cellW = cellW,
+                        cellH = cellH,
+                        trackW = trackW,
+                        unit = unit,
+                        textMeasurer = textMeasurer,
+                        density = density
+                    )
+                }
             }
         }
     }
@@ -832,6 +1020,97 @@ private fun DrawScope.drawPreviewPathsOverlay(
             measured,
             topLeft = Offset(endX - measured.size.width / 2f, endY - measured.size.height / 2f)
         )
+    }
+}
+
+private fun DrawScope.drawDropPreviewCell(
+    cell: GridCell,
+    center: Offset,
+    cellW: Float,
+    cellH: Float,
+    trackW: Float,
+    unit: Float,
+    textMeasurer: TextMeasurer,
+    density: Float
+) {
+    val alpha = 0.72f
+    when (cell.type) {
+        TileType.BELT -> {
+            val start = Offset(center.x - cell.direction.dx * cellW * 0.42f, center.y - cell.direction.dy * cellH * 0.42f)
+            val end = Offset(center.x + cell.direction.dx * cellW * 0.42f, center.y + cell.direction.dy * cellH * 0.42f)
+            drawLine(TrackWhite.copy(alpha = alpha), start, end, strokeWidth = trackW, cap = StrokeCap.Round)
+            drawDirectionChevron(center, cell.direction, unit * 0.28f, TrackDotDark.copy(alpha = alpha))
+        }
+        TileType.BRIDGE -> {
+            drawLine(TrackWhite.copy(alpha = alpha), Offset(center.x - cellW * 0.42f, center.y), Offset(center.x + cellW * 0.42f, center.y), strokeWidth = trackW, cap = StrokeCap.Round)
+            drawLine(BoardSubstrate.copy(alpha = alpha), Offset(center.x, center.y - trackW * 1.1f), Offset(center.x, center.y + trackW * 1.1f), strokeWidth = trackW * 1.85f)
+            drawLine(TrackWhite.copy(alpha = alpha), Offset(center.x, center.y - cellH * 0.42f), Offset(center.x, center.y + cellH * 0.42f), strokeWidth = trackW, cap = StrokeCap.Round)
+        }
+        TileType.BRANCH_CA, TileType.BRANCH_GT -> {
+            val firstColor = if (cell.type == TileType.BRANCH_CA) BioCyan else BioEmerald
+            val secondColor = if (cell.type == TileType.BRANCH_CA) BioCoral else BioAmber
+            val firstDir = DnaSimulator.branchFirstDirection(cell)
+            val secondDir = DnaSimulator.branchSecondDirection(cell)
+            val defaultDir = cell.direction
+            val discR = unit * 0.31f
+
+            drawLine(
+                color = TrackWhite.copy(alpha = alpha),
+                start = center,
+                end = Offset(center.x + defaultDir.dx * cellW * 0.46f, center.y + defaultDir.dy * cellH * 0.46f),
+                strokeWidth = trackW,
+                cap = StrokeCap.Round
+            )
+            drawCircle(color = TrackWhite.copy(alpha = alpha), radius = discR, center = center)
+            drawLine(
+                color = firstColor.copy(alpha = alpha),
+                start = center,
+                end = Offset(center.x + firstDir.dx * cellW * 0.46f, center.y + firstDir.dy * cellH * 0.46f),
+                strokeWidth = trackW,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = secondColor.copy(alpha = alpha),
+                start = center,
+                end = Offset(center.x + secondDir.dx * cellW * 0.46f, center.y + secondDir.dy * cellH * 0.46f),
+                strokeWidth = trackW,
+                cap = StrokeCap.Round
+            )
+            drawDirectionChevron(center, defaultDir, discR, TrackDotDark.copy(alpha = alpha))
+        }
+        TileType.WRITER_C, TileType.WRITER_A, TileType.WRITER_G, TileType.WRITER_T -> {
+            val (label, accent) = when (cell.type) {
+                TileType.WRITER_C -> "+C" to BioCyan
+                TileType.WRITER_A -> "+A" to BioCoral
+                TileType.WRITER_G -> "+G" to BioEmerald
+                else -> "+T" to BioAmber
+            }
+            val discR = unit * 0.31f
+            drawLine(
+                color = TrackWhite.copy(alpha = alpha),
+                start = center,
+                end = Offset(center.x + cell.direction.dx * cellW * 0.46f, center.y + cell.direction.dy * cellH * 0.46f),
+                strokeWidth = trackW,
+                cap = StrokeCap.Round
+            )
+            drawCircle(color = BoardSubstrate.copy(alpha = alpha), radius = discR, center = center)
+            drawCircle(color = accent.copy(alpha = alpha), radius = discR, center = center, style = Stroke(width = unit * 0.075f))
+            val fontSize = (unit * 0.26f / density).coerceIn(9f, 16f).sp
+            val measured = textMeasurer.measure(
+                text = label,
+                style = TextStyle(
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = fontSize,
+                    color = accent.copy(alpha = alpha)
+                )
+            )
+            drawText(
+                measured,
+                topLeft = Offset(center.x - measured.size.width / 2f, center.y - measured.size.height / 2f)
+            )
+        }
+        TileType.EMPTY -> Unit
     }
 }
 

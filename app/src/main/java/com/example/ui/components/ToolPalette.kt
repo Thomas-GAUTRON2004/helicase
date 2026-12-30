@@ -3,6 +3,8 @@ package com.example.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,15 +26,29 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import com.example.model.Direction
 import com.example.model.Nucleotide
 import com.example.model.TileType
@@ -56,11 +72,22 @@ fun ToolPaletteBar(
     selectedTool: TileType,
     currentDirection: Direction,
     currentMirrored: Boolean,
+    draggingTool: TileType? = null,
     onSelectTool: (TileType) -> Unit,
     onRotate: () -> Unit,
     onToggleMirror: () -> Unit,
+    onToolDragStart: (TileType, Offset) -> Unit = { _, _ -> },
+    onToolDrag: (Offset) -> Unit = {},
+    onToolDragEnd: () -> Unit = {},
+    onToolDragCancel: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val haptics = LocalHapticFeedback.current
+    val curStart by rememberUpdatedState(onToolDragStart)
+    val curDrag by rememberUpdatedState(onToolDrag)
+    val curEnd by rememberUpdatedState(onToolDragEnd)
+    val curCancel by rememberUpdatedState(onToolDragCancel)
+
     val orderedTools = listOf(
         TileType.BELT,
         TileType.BRANCH_CA,
@@ -88,11 +115,20 @@ fun ToolPaletteBar(
         ) {
             orderedTools.forEach { tool ->
                 val isSelected = tool == selectedTool
+                val isBeingDragged = tool == draggingTool
                 val shape = RoundedCornerShape(16.dp)
+                var tileTopLeftInRoot by remember { mutableStateOf(Offset.Zero) }
+
                 Box(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .size(56.dp)
+                        .onGloballyPositioned { coords ->
+                            tileTopLeftInRoot = coords.positionInRoot()
+                        }
+                        .graphicsLayer {
+                            alpha = if (isBeingDragged) 0.35f else 1f
+                        }
                         .clip(shape)
                         .background(if (isSelected) LabSurfaceElevated else Color(0xFF1E2229))
                         .border(
@@ -101,6 +137,70 @@ fun ToolPaletteBar(
                             shape = shape
                         )
                         .clickable { onSelectTool(tool) }
+                        .pointerInput(tool) {
+                            val touchSlop = viewConfiguration.touchSlop
+                            val longPressMs = 200L
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val downTime = System.currentTimeMillis()
+                                var dragging = false
+                                var aborted = false
+                                var lastPos = down.position
+
+                                while (!dragging && !aborted) {
+                                    val elapsed = System.currentTimeMillis() - downTime
+                                    val remaining = (longPressMs - elapsed).coerceAtLeast(1L)
+                                    val event = withTimeoutOrNull(remaining) {
+                                        awaitPointerEvent(PointerEventPass.Main)
+                                    }
+                                    if (event == null) {
+                                        // Hold threshold reached: lift tile into drag mode
+                                        dragging = true
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        curStart(tool, tileTopLeftInRoot + lastPos)
+                                        break
+                                    }
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    if (change == null || change.changedToUpIgnoreConsumed()) {
+                                        aborted = true
+                                        break
+                                    }
+                                    if (change.isConsumed) {
+                                        // Parent horizontal scroll claimed this gesture
+                                        aborted = true
+                                        break
+                                    }
+                                    lastPos = change.position
+                                    val dx = lastPos.x - down.position.x
+                                    val dy = lastPos.y - down.position.y
+                                    if (dy < -touchSlop && abs(dy) > abs(dx) * 0.75f) {
+                                        // Immediate upward swipe off the tray starts dragging right away
+                                        dragging = true
+                                        change.consume()
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        curStart(tool, tileTopLeftInRoot + lastPos)
+                                    } else if (abs(dx) > touchSlop * 1.2f && abs(dx) > abs(dy)) {
+                                        aborted = true
+                                    }
+                                }
+
+                                if (dragging) {
+                                    var ended = false
+                                    while (!ended) {
+                                        val event = awaitPointerEvent(PointerEventPass.Main)
+                                        val change = event.changes.firstOrNull { it.id == down.id }
+                                        if (change == null || change.changedToUpIgnoreConsumed()) {
+                                            change?.consume()
+                                            curEnd()
+                                            ended = true
+                                        } else {
+                                            change.consume()
+                                            curDrag(tileTopLeftInRoot + change.position)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         .testTag("tool_${tool.name.lowercase()}"),
                     contentAlignment = Alignment.Center
                 ) {
@@ -110,8 +210,12 @@ fun ToolPaletteBar(
                         modifier = Modifier
                             .size(44.dp)
                             .graphicsLayer {
-                                if (tool.isRotatable && isSelected) {
-                                    rotationZ = currentDirection.degrees - 90f
+                                if (isSelected) {
+                                    rotationZ = when (tool) {
+                                        TileType.BELT -> currentDirection.degrees
+                                        TileType.BRANCH_CA, TileType.BRANCH_GT -> currentDirection.degrees - 90f
+                                        else -> 0f
+                                    }
                                 }
                             }
                     )

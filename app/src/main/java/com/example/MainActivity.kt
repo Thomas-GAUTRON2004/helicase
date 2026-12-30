@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Biotech
@@ -28,6 +29,9 @@ import androidx.compose.material.icons.outlined.Biotech
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,8 +64,12 @@ import com.example.ui.theme.AbyssBackground
 import com.example.ui.theme.BioCyan
 import com.example.ui.theme.BioCyanGlow
 import com.example.ui.theme.BioEmerald
+import com.example.ui.theme.LabBorderSoft
+import com.example.ui.theme.LabSurface
+import com.example.ui.theme.PrimaryPillWhite
 import com.example.ui.theme.HelicaseTheme
 import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
 
 private object Routes {
     const val HOME = "home"
@@ -103,6 +111,12 @@ fun HelicaseApp(viewModel: HelicaseViewModel = viewModel()) {
         containerColor = AbyssBackground,
         bottomBar = {
             if (showBottomBar) {
+                val items = listOf(
+                    Triple(Routes.HOME, "Campagne", Pair(Icons.Filled.Biotech, Icons.Outlined.Biotech)),
+                    Triple(Routes.CUSTOM, "Atelier", Pair(Icons.Filled.EditNote, Icons.Outlined.EditNote)),
+                    Triple(Routes.SANDBOX_TAB, "Libre", Pair(Icons.Filled.Science, Icons.Outlined.Science))
+                )
+                val barShape = RoundedCornerShape(34.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -110,74 +124,57 @@ fun HelicaseApp(viewModel: HelicaseViewModel = viewModel()) {
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Row(
+                    NavigationBar(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(62.dp)
-                            .glassPanel(
-                                shape = RoundedCornerShape(32.dp),
-                                fillAlpha = 0.88f
-                            )
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
+                            .height(68.dp)
+                            .clip(barShape)
+                            .border(1.dp, LabBorderSoft, barShape),
+                        containerColor = LabSurface.copy(alpha = 0.94f),
+                        tonalElevation = 0.dp,
+                        windowInsets = WindowInsets(0, 0, 0, 0)
                     ) {
-                        val items = listOf(
-                            Triple(Routes.HOME, "Campagne", Pair(Icons.Filled.Biotech, Icons.Outlined.Biotech)),
-                            Triple(Routes.CUSTOM, "Atelier", Pair(Icons.Filled.EditNote, Icons.Outlined.EditNote)),
-                            Triple(Routes.SANDBOX_TAB, "Bac à sable", Pair(Icons.Filled.Science, Icons.Outlined.Science))
-                        )
                         items.forEach { (route, label, icons) ->
                             val selected = currentDestination?.hierarchy?.any { it.route == route } == true
-                            val tint by animateColorAsState(
-                                targetValue = if (selected) AbyssBackground else TextMuted,
-                                label = "navTint"
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .clip(CircleShape)
-                                    .background(if (selected) Color(0xFFE8EAED) else Color.Transparent)
-                                    .clickable {
-                                        if (route == Routes.SANDBOX_TAB) {
-                                            viewModel.openLevel(CampaignLevels.sandboxLevel)
-                                            navController.navigate(Routes.SIMULATOR)
-                                        } else {
-                                            navController.navigate(route) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
-                                                }
-                                                launchSingleTop = true
-                                                restoreState = true
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    if (route == Routes.SANDBOX_TAB) {
+                                        viewModel.openLevel(CampaignLevels.sandboxLevel)
+                                        navController.navigate(Routes.SIMULATOR)
+                                    } else {
+                                        navController.navigate(route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
                                             }
+                                            launchSingleTop = true
+                                            restoreState = true
                                         }
                                     }
-                                    .testTag("nav_$route"),
-                                ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                                },
+                                icon = {
                                     Icon(
                                         imageVector = if (selected) icons.first else icons.second,
-                                        contentDescription = label,
-                                        tint = tint,
-                                        modifier = Modifier.size(20.dp)
+                                        contentDescription = label
                                     )
+                                },
+                                label = {
                                     Text(
-                                        text = if (route == Routes.SANDBOX_TAB) "Libre" else label,
-                                        color = tint,
+                                        text = label,
                                         fontSize = 12.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        modifier = Modifier.padding(start = 5.dp),
                                         maxLines = 1
                                     )
-                                }
-                            }
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = AbyssBackground,
+                                    selectedTextColor = TextPrimary,
+                                    indicatorColor = PrimaryPillWhite,
+                                    unselectedIconColor = TextMuted,
+                                    unselectedTextColor = TextMuted
+                                ),
+                                modifier = Modifier.testTag("nav_$route")
+                            )
                         }
                     }
                 }
@@ -257,6 +254,8 @@ fun HelicaseApp(viewModel: HelicaseViewModel = viewModel()) {
                     onToggleMirror = viewModel::toggleMirror,
                     onCellTap = viewModel::onCellTap,
                     onBeltDrag = viewModel::onBeltDrag,
+                    onDropToolAt = viewModel::dropToolAt,
+                    onMoveCell = viewModel::moveCell,
                     onUndo = viewModel::undo,
                     onRedo = viewModel::redo,
                     onClear = viewModel::clearBoard,

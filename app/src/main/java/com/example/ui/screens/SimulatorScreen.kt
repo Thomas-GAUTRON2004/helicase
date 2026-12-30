@@ -3,6 +3,9 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,7 +62,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,12 +79,18 @@ import com.example.model.PreviewPathTrace
 import com.example.model.TestCaseResult
 import com.example.model.TileType
 import com.example.ui.SimulatorUiState
+import com.example.ui.components.BoardDragController
+import com.example.ui.components.ControlDock
 import com.example.ui.components.DnaBoardCanvas
 import com.example.ui.components.DnaTapeRibbon
+import com.example.ui.components.DragOrigin
+import com.example.ui.components.DragOverlayGhost
 import com.example.ui.components.ExamplesBottomSheet
 import com.example.ui.components.ExportCodeDialog
 import com.example.ui.components.ImportCodeDialog
+import com.example.ui.components.MaskedTape
 import com.example.ui.components.QuickToolsSheet
+import com.example.ui.components.RunHud
 import com.example.ui.components.ToolPaletteBar
 import com.example.ui.components.highlightBasesInText
 import com.example.ui.theme.AbyssBackground
@@ -114,6 +126,8 @@ fun SimulatorScreen(
     onToggleMirror: () -> Unit,
     onCellTap: (GridPoint) -> Unit,
     onBeltDrag: (GridPoint?, GridPoint, Direction) -> Unit,
+    onDropToolAt: (TileType, GridPoint) -> Unit = { _, _ -> },
+    onMoveCell: (GridPoint, GridPoint?) -> Unit = { _, _ -> },
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onClear: () -> Unit,
@@ -136,10 +150,47 @@ fun SimulatorScreen(
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
 
-    Column(
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val dragController = remember { BoardDragController() }
+    dragController.liftOffsetPx = with(density) { 28.dp.toPx() }
+    var rootTopLeftInRoot by remember { mutableStateOf(Offset.Zero) }
+    val activeDrag = dragController.active
+    val dragPreviewCell = dragController.previewCellFor(state.level, state.board)
+    androidx.compose.runtime.LaunchedEffect(state.isPlaying) {
+        if (state.isPlaying) dragController.cancel()
+    }
+
+    fun finishDrag() {
+        val finished = dragController.finish() ?: return
+        when (val origin = finished.origin) {
+            is DragOrigin.Palette -> {
+                val target = finished.hoveredCell
+                if (target != null && !finished.isLockedTarget) {
+                    onDropToolAt(origin.tool, target)
+                }
+            }
+            is DragOrigin.Board -> {
+                val target = finished.hoveredCell
+                if (target == null) {
+                    onMoveCell(origin.from, null)
+                } else if (!finished.isLockedTarget && target != origin.from) {
+                    onMoveCell(origin.from, target)
+                }
+            }
+        }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(AbyssBackground)
+            .onGloballyPositioned { coords ->
+                rootTopLeftInRoot = coords.positionInRoot()
+            }
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .navigationBarsPadding()
     ) {
@@ -244,6 +295,27 @@ fun SimulatorScreen(
                 previewPaths = state.previewPaths,
                 showPreviewPaths = state.showPreviewPaths,
                 focusedPreviewIndex = state.focusedPreviewIndex,
+                dragHoverCell = activeDrag?.hoveredCell,
+                dragPreviewCell = dragPreviewCell,
+                dragSourceCell = (activeDrag?.origin as? DragOrigin.Board)?.from,
+                dragLockedTarget = activeDrag?.isLockedTarget == true,
+                onBoardBoundsChanged = { rect -> dragController.boardBoundsInRoot = rect },
+                onBoardCellDragStart = { from, cell, rootPos ->
+                    dragController.startFromBoard(from, cell, rootPos, state.level)
+                },
+                onBoardToolDragStart = { tool, rootPos ->
+                    dragController.startFromPalette(
+                        tool = tool,
+                        direction = state.currentDirection,
+                        mirrored = state.currentMirrored,
+                        pointerInRoot = rootPos,
+                        level = state.level
+                    )
+                },
+                onBoardDragMove = { rootPos ->
+                    dragController.updatePointer(rootPos, state.level)
+                },
+                onBoardDragEnd = ::finishDrag,
                 onCellTap = onCellTap,
                 onBeltDrag = onBeltDrag,
                 modifier = Modifier.fillMaxSize()
@@ -254,7 +326,10 @@ fun SimulatorScreen(
         val showAssayCard = state.isPlaying || state.failedCaseResult != null
         AnimatedContent(
             targetState = showAssayCard,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = {
+                (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 6 }) togetherWith
+                    (fadeOut(tween(140)) + slideOutVertically(tween(200)) { it / 6 })
+            },
             label = "bottomControlsSwap"
         ) { showingAssay ->
             if (showingAssay) {
@@ -269,26 +344,39 @@ fun SimulatorScreen(
                     }
                 } else null
 
-                RunningAssayPanel(
-                    phaseLabel = if (state.runTotalCount > 0) "${state.runCurrentIndex}/${state.runTotalCount}" else "",
-                    subtitle = when {
+                RunHud(
+                    title = if (state.runTotalCount > 0) "${state.runCurrentIndex}/${state.runTotalCount}" else "—",
+                    status = when {
                         failed != null && !state.isPlaying -> "✗ ${failBadge ?: "Échec"}"
-                        state.isBatchAnimating -> "Run"
+                        state.isBatchAnimating -> "Exécution"
                         else -> "Test"
                     },
-                    isFailureHeld = failed != null && !state.isPlaying,
-                    tapeMasked = state.isRunTapeMasked || (failed?.testCase?.isHidden == true),
-                    currentTape = if (failed != null && !state.isPlaying) failed.testCase.input else (state.activeStep?.tape ?: state.customTestInput),
+                    failed = failed != null && !state.isPlaying,
                     speedLabel = state.speed.label,
                     dots = state.runDots,
                     showSkip = state.isBatchAnimating,
+                    tape = { mod ->
+                        val hidden = state.isRunTapeMasked || (failed?.testCase?.isHidden == true)
+                        if (hidden) {
+                            MaskedTape(mod)
+                        } else {
+                            DnaTapeRibbon(
+                                tape = if (failed != null && !state.isPlaying) failed.testCase.input
+                                else (state.activeStep?.tape ?: state.customTestInput),
+                                beadSize = 24.dp,
+                                solid = true,
+                                dashedEmpty = true,
+                                emptyLabel = "vide",
+                                modifier = mod
+                            )
+                        }
+                    },
                     onCycleSpeed = onCycleSpeed,
                     onSkip = onSkipToResults,
                     onStop = onStop,
                     onReplay = onReplayFailure,
-                    onDismissFail = onDismissFailure,
+                    onDismiss = onDismissFailure,
                     modifier = Modifier
-                        .fillMaxWidth()
                         .padding(horizontal = 14.dp)
                         .padding(bottom = 12.dp)
                 )
@@ -299,98 +387,55 @@ fun SimulatorScreen(
                         selectedTool = state.selectedTool,
                         currentDirection = state.currentDirection,
                         currentMirrored = state.currentMirrored,
+                        draggingTool = (activeDrag?.origin as? DragOrigin.Palette)?.tool,
                         onSelectTool = onSelectTool,
                         onRotate = onRotate,
-                        onToggleMirror = onToggleMirror
+                        onToggleMirror = onToggleMirror,
+                        onToolDragStart = { tool, rootPos ->
+                            dragController.startFromPalette(
+                                tool = tool,
+                                direction = state.currentDirection,
+                                mirrored = state.currentMirrored,
+                                pointerInRoot = rootPos,
+                                level = state.level
+                            )
+                        },
+                        onToolDrag = { rootPos ->
+                            dragController.updatePointer(rootPos, state.level)
+                        },
+                        onToolDragEnd = ::finishDrag,
+                        onToolDragCancel = { dragController.cancel() }
                     )
 
                     Spacer(Modifier.height(10.dp))
 
-                    val isEraserActive = state.selectedTool == TileType.EMPTY
-                    Row(
+                    ControlDock(
+                        canUndo = state.canUndo,
+                        canRedo = state.canRedo,
+                        eraserActive = state.selectedTool == TileType.EMPTY,
+                        onUndo = onUndo,
+                        onRedo = onRedo,
+                        onToggleEraser = {
+                            if (state.selectedTool == TileType.EMPTY) onSelectTool(TileType.BELT)
+                            else onSelectTool(TileType.EMPTY)
+                        },
+                        onTest = { onPlaySingle(null) },
+                        onExecute = {
+                            if (state.level.isSandbox) onPlaySingle(null) else onRunAllTests()
+                        },
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        DarkPillButton(
-                            label = "Annuler",
-                            icon = Icons.AutoMirrored.Filled.Undo,
-                            enabled = state.canUndo,
-                            onClick = onUndo,
-                            modifier = Modifier.weight(1f)
-                        )
-                        DarkPillButton(
-                            label = "Rétablir",
-                            icon = Icons.AutoMirrored.Filled.Redo,
-                            enabled = state.canRedo,
-                            onClick = onRedo,
-                            modifier = Modifier.weight(1f)
-                        )
-                        DarkPillButton(
-                            label = "Effacer",
-                            icon = Icons.Outlined.Backspace,
-                            active = isEraserActive,
-                            activeAccent = StatusRejected,
-                            onClick = {
-                                if (isEraserActive) onSelectTool(TileType.BELT) else onSelectTool(TileType.EMPTY)
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("tool_empty")
-                        )
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
                             .padding(horizontal = 14.dp)
-                            .padding(bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        DarkPillButton(
-                            label = "Test",
-                            icon = Icons.Outlined.Science,
-                            height = 52.dp,
-                            onClick = { onPlaySingle(null) },
-                            modifier = Modifier
-                                .weight(0.95f)
-                                .testTag("play_single_button")
-                        )
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .weight(1.45f)
-                                .height(52.dp)
-                                .clip(CircleShape)
-                                .background(PrimaryPillWhite)
-                                .clickable {
-                                    if (state.level.isSandbox) onPlaySingle(null) else onRunAllTests()
-                                }
-                                .testTag("verify_all_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.PlayArrow,
-                                contentDescription = null,
-                                tint = PrimaryPillText,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "Exécuter",
-                                color = PrimaryPillText,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
-                            )
-                        }
-                    }
+                            .padding(bottom = 10.dp)
+                    )
                 }
             }
         }
+    }
+
+    DragOverlayGhost(
+        drag = activeDrag,
+        rootTopLeftInRoot = rootTopLeftInRoot
+    )
     }
 
     if (showExamplesSheet) {
@@ -466,226 +511,6 @@ fun SimulatorScreen(
     }
 }
 
-/**
- * Sleek Running Assay card directly inspired by the user's reference video (00:00–00:02):
- * Live strand label, speed/skip/stop circular controls, 5' -> vivid solid beads -> 3',
- * and a crisp dot progress bar filling mint/rose as tests pass.
- */
-@Composable
-private fun RunningAssayPanel(
-    phaseLabel: String,
-    subtitle: String,
-    isFailureHeld: Boolean = false,
-    tapeMasked: Boolean = false,
-    currentTape: String,
-    speedLabel: String,
-    dots: List<Boolean?>,
-    showSkip: Boolean,
-    onCycleSpeed: () -> Unit,
-    onSkip: () -> Unit,
-    onStop: () -> Unit,
-    onReplay: () -> Unit = {},
-    onDismissFail: () -> Unit = {},
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(LabSurface)
-            .border(1.dp, if (isFailureHeld) StatusRejected.copy(alpha = 0.55f) else LabBorder, RoundedCornerShape(24.dp))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // Top row: status + controls
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isFailureHeld) StatusRejected else TextSecondary,
-                    fontWeight = if (isFailureHeld) FontWeight.Bold else FontWeight.Normal,
-                    fontSize = 11.sp
-                )
-                Text(
-                    text = phaseLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (isFailureHeld) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(LabSurfaceElevated)
-                            .border(1.dp, LabBorder, CircleShape)
-                            .clickable { onReplay() }
-                            .testTag("replay_failure_button")
-                    ) {
-                        Icon(
-                            Icons.Outlined.Replay,
-                            contentDescription = "Rejouer",
-                            tint = TextPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .height(40.dp)
-                            .clip(CircleShape)
-                            .background(PrimaryPillWhite)
-                            .clickable { onDismissFail() }
-                            .padding(horizontal = 18.dp)
-                            .testTag("dismiss_failure_button")
-                    ) {
-                        Text(
-                            text = "OK",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = PrimaryPillText
-                        )
-                    }
-                } else {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(LabSurfaceElevated)
-                            .border(1.dp, LabBorder, CircleShape)
-                            .clickable { onCycleSpeed() }
-                            .testTag("speed_toggle_button")
-                    ) {
-                        Text(
-                            text = speedLabel,
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = TextPrimary
-                        )
-                    }
-                    if (showSkip) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(LabSurfaceElevated)
-                                .border(1.dp, LabBorder, CircleShape)
-                                .clickable { onSkip() }
-                                .testTag("skip_run_button")
-                        ) {
-                            Icon(
-                                Icons.Outlined.SkipNext,
-                                contentDescription = "Voir les résultats",
-                                tint = TextPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF38222B))
-                            .border(1.dp, StatusRejected.copy(alpha = 0.4f), CircleShape)
-                            .clickable { onStop() }
-                            .testTag("stop_run_button")
-                    ) {
-                        Icon(
-                            Icons.Outlined.Stop,
-                            contentDescription = "Arrêter",
-                            tint = StatusRejected,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Live 5' -> solid DNA beads (or lock badge if hidden anti-cheat test!) -> 3'
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = "5'",
-                fontFamily = JetBrainsMonoFontFamily,
-                fontSize = 12.sp,
-                color = TextMuted
-            )
-            if (tapeMasked) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        Icons.Outlined.Lock,
-                        contentDescription = "Caché",
-                        tint = TextMuted,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Text(
-                        text = "••••",
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontSize = 13.sp,
-                        color = TextMuted
-                    )
-                }
-            } else {
-                DnaTapeRibbon(
-                    tape = currentTape,
-                    beadSize = 24.dp,
-                    solid = true,
-                    dashedEmpty = true,
-                    emptyLabel = "vide",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Text(
-                text = "3'",
-                fontFamily = JetBrainsMonoFontFamily,
-                fontSize = 12.sp,
-                color = TextMuted
-            )
-        }
-
-        // Dot progress bar matching reference video (adapts spacing cleanly for 25–35+ tests)
-        if (dots.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(if (dots.size > 20) 2.dp else 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                dots.forEach { res ->
-                    val dotColor = when (res) {
-                        true -> StatusAccepted
-                        false -> StatusRejected
-                        null -> Color(0xFF38404C)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(6.dp)
-                            .clip(CircleShape)
-                            .background(dotColor)
-                    )
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun CircularHeaderButton(
     icon: ImageVector,
@@ -703,44 +528,6 @@ private fun CircularHeaderButton(
             .clickable { onClick() }
     ) {
         Icon(icon, contentDescription = contentDescription, tint = TextPrimary, modifier = Modifier.size(22.dp))
-    }
-}
-
-@Composable
-private fun DarkPillButton(
-    label: String,
-    icon: ImageVector,
-    enabled: Boolean = true,
-    active: Boolean = false,
-    activeAccent: Color = PrimaryPillWhite,
-    height: androidx.compose.ui.unit.Dp = 46.dp,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val contentColor = when {
-        !enabled -> TextMuted
-        active -> activeAccent
-        else -> TextPrimary
-    }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        modifier = modifier
-            .height(height)
-            .clip(CircleShape)
-            .background(if (active) activeAccent.copy(alpha = 0.16f) else LabSurface)
-            .border(1.dp, if (active) activeAccent else LabBorder, CircleShape)
-            .clickable(enabled = enabled) { onClick() }
-    ) {
-        Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(17.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label,
-            color = contentColor,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp,
-            maxLines = 1
-        )
     }
 }
 
