@@ -1,0 +1,173 @@
+package com.example
+
+import com.example.data.CampaignLevels
+import com.example.data.ClassicManufactoriaLevels
+import com.example.engine.DnaSimulator
+import com.example.engine.ShareCodec
+import com.example.model.Direction
+import com.example.model.GridCell
+import com.example.model.GridPoint
+import com.example.model.SimulationOutcome
+import com.example.model.TileType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DnaSimulatorTest {
+
+    @Test
+    fun level1_directBelt_passesAllTests() {
+        val level = ClassicManufactoriaLevels.all[0] // Robotoast (7x7, entry 3,0 -> exit 3,6)
+        val board = mapOf(
+            GridPoint(3, 1) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(3, 2) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(3, 3) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(3, 4) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(3, 5) to GridCell(TileType.BELT, Direction.SOUTH)
+        )
+        val batch = DnaSimulator.runBatch(level, board)
+        assertTrue("All level 1 tests should pass", batch.allPassed)
+        assertEquals(5, batch.partCount)
+    }
+
+    @Test
+    fun level2_startsWithC_passesAllTests() {
+        val level = ClassicManufactoriaLevels.all[1] // Robocoffee (7x7, entry 3,0 -> exit 3,6)
+        // Branch facing SOUTH: C goes left (EAST), A goes right (WEST), empty goes straight (SOUTH)
+        val board = mapOf(
+            GridPoint(3, 1) to GridCell(TileType.BRANCH_CA, Direction.SOUTH, mirrored = false),
+            GridPoint(4, 1) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(4, 2) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(4, 3) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(4, 4) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(4, 5) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(4, 6) to GridCell(TileType.BELT, Direction.WEST)
+        )
+        val batch = DnaSimulator.runBatch(level, board)
+        assertTrue("All level 2 tests should pass, got: ${batch.results.filter { !it.passed }}", batch.allPassed)
+    }
+
+    @Test
+    fun level3_onlyC_loopPassesAllTests() {
+        val level = ClassicManufactoriaLevels.all[3] // Robofish (7x7, entry 3,0 -> exit 3,6)
+        // Branch at (3,2) facing SOUTH: C turns EAST -> (4,2) NORTH -> (4,1) WEST -> (3,1) SOUTH -> back to (3,2)
+        // Empty goes straight SOUTH to (3,3..3,5) -> OUT (3,6)
+        // A turns WEST -> falls off!
+        val board = mapOf(
+            GridPoint(3, 1) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(3, 2) to GridCell(TileType.BRANCH_CA, Direction.SOUTH, mirrored = false),
+            GridPoint(4, 2) to GridCell(TileType.BELT, Direction.NORTH),
+            GridPoint(4, 1) to GridCell(TileType.BELT, Direction.WEST),
+            GridPoint(3, 3) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(3, 4) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(3, 5) to GridCell(TileType.BELT, Direction.SOUTH)
+        )
+        val batch = DnaSimulator.runBatch(level, board)
+        assertTrue("All level 3 tests should pass, got: ${batch.results.filter { !it.passed }}", batch.allPassed)
+    }
+
+    @Test
+    fun infiniteLoop_isDetectedImmediately() {
+        val level = ClassicManufactoriaLevels.all[0]
+        val board = mapOf(
+            GridPoint(2, 1) to GridCell(TileType.BELT, Direction.EAST),
+            GridPoint(3, 1) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(3, 2) to GridCell(TileType.BELT, Direction.WEST),
+            GridPoint(2, 2) to GridCell(TileType.BELT, Direction.NORTH)
+        )
+        val result = DnaSimulator.simulate(level, board, "CA")
+        assertEquals(SimulationOutcome.INFINITE_LOOP, result.outcome)
+    }
+
+    @Test
+    fun shareCodec_compactBoardRoundTrip() {
+        val board = mapOf(
+            GridPoint(2, 1) to GridCell(TileType.BRANCH_CA, Direction.SOUTH, mirrored = true),
+            GridPoint(3, 2) to GridCell(TileType.WRITER_G, Direction.EAST, mirrored = false),
+            GridPoint(1, 3) to GridCell(TileType.BRIDGE, Direction.NORTH)
+        )
+        val encoded = ShareCodec.encodeBoardCompact(board)
+        val decoded = ShareCodec.decodeBoardCompact(encoded)
+        assertEquals(board, decoded)
+    }
+
+    @Test
+    fun campaignLevels_have11UniqueOriginalLevelsAndHiddenTests() {
+        assertEquals(11, CampaignLevels.all.size)
+        CampaignLevels.all.forEach { level ->
+            val visibleCount = level.tests.count { !it.isHidden }
+            val hiddenCount = level.tests.count { it.isHidden }
+            assertTrue("Level ${level.id} should have visible tests", visibleCount >= 4)
+            assertTrue("Level ${level.id} should have >=15 hidden tests, got $hiddenCount", hiddenCount >= 15)
+            val uniqueInputs = level.tests.map { it.input }.toSet()
+            assertEquals("Level ${level.id} has duplicate test inputs", level.tests.size, uniqueInputs.size)
+        }
+    }
+
+    @Test
+    fun inferNodeDirection_followsSurroundingIncomingPaths() {
+        val level = ClassicManufactoriaLevels.all[0] // 7x7
+
+        // Belt below going NORTH -> junction placed above should face NORTH
+        val northBoard = mapOf(GridPoint(3, 4) to GridCell(TileType.BELT, Direction.NORTH))
+        assertEquals(
+            Direction.NORTH,
+            DnaSimulator.inferNodeDirection(GridPoint(3, 3), level, northBoard, Direction.SOUTH)
+        )
+
+        // Belt left going EAST -> junction placed to its right should face EAST
+        val eastBoard = mapOf(GridPoint(2, 3) to GridCell(TileType.BELT, Direction.EAST))
+        assertEquals(
+            Direction.EAST,
+            DnaSimulator.inferNodeDirection(GridPoint(3, 3), level, eastBoard, Direction.SOUTH)
+        )
+
+        // Belt right going WEST -> junction placed to its left should face WEST
+        val westBoard = mapOf(GridPoint(4, 3) to GridCell(TileType.BELT, Direction.WEST))
+        assertEquals(
+            Direction.WEST,
+            DnaSimulator.inferNodeDirection(GridPoint(3, 3), level, westBoard, Direction.SOUTH)
+        )
+    }
+
+    @Test
+    fun autoOrientAdjacentNodes_flipsUnfedJunctionToMatchIncomingBelt() {
+        val level = ClassicManufactoriaLevels.all[0] // 7x7
+
+        // Junction defaulted to SOUTH, then upward belt placed directly below -> flips to NORTH
+        val board = mutableMapOf(
+            GridPoint(3, 3) to GridCell(TileType.BRANCH_CA, Direction.SOUTH),
+            GridPoint(3, 4) to GridCell(TileType.BELT, Direction.NORTH)
+        )
+        DnaSimulator.autoOrientAdjacentNodes(board, level, GridPoint(3, 4), Direction.NORTH)
+        assertEquals(Direction.NORTH, board[GridPoint(3, 3)]?.direction)
+
+        // Junction already fed from NORTH going SOUTH should NOT be flipped by a belt from below
+        val fedBoard = mutableMapOf(
+            GridPoint(3, 2) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(3, 3) to GridCell(TileType.BRANCH_CA, Direction.SOUTH),
+            GridPoint(3, 4) to GridCell(TileType.BELT, Direction.NORTH)
+        )
+        DnaSimulator.autoOrientAdjacentNodes(fedBoard, level, GridPoint(3, 4), Direction.NORTH)
+        assertEquals(Direction.SOUTH, fedBoard[GridPoint(3, 3)]?.direction)
+    }
+
+    @Test
+    fun allPacks_haveValidUniqueLevelsAndNoDuplicateRules() {
+        val packs = CampaignLevels.packs
+        assertEquals(4, packs.size)
+        val allLevels = CampaignLevels.allPacksLevels
+        assertEquals(61, allLevels.size)
+        assertEquals(allLevels.size, allLevels.map { it.id }.toSet().size)
+        assertEquals(allLevels.size, allLevels.map { it.description }.toSet().size)
+
+        allLevels.forEach { level ->
+            val visible = level.tests.count { !it.isHidden }
+            val hidden = level.tests.count { it.isHidden }
+            assertTrue("Level ${level.id} needs >=4 visible tests, got $visible", visible >= 4)
+            assertTrue("Level ${level.id} needs >=15 hidden tests, got $hidden", hidden >= 15)
+            val uniqueInputs = level.tests.map { it.input }.toSet()
+            assertEquals("Level ${level.id} has duplicate test inputs", level.tests.size, uniqueInputs.size)
+        }
+    }
+}
