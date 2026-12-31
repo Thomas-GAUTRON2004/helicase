@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.helicasedna.qrxmvt"
     minSdk = 24
     targetSdk = 37
-    versionCode = 2
-    versionName = "1.1"
+    versionCode = providers.gradleProperty("VERSION_CODE").orElse("3").get().toInt()
+    versionName = providers.gradleProperty("VERSION_NAME").orElse("1.2").get()
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
