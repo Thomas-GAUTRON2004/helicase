@@ -662,5 +662,5 @@ object ClassicManufactoriaLevels {
                 toBinCA(fromBinCA(parts[0]) + fromBinCA(parts[1]))
             }
         )
-    )
+    ).map(LevelHints::attach)
 }

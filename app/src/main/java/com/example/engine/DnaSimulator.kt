@@ -7,6 +7,7 @@ import com.example.model.GridPoint
 import com.example.model.LevelDefinition
 import com.example.model.LevelMode
 import com.example.model.Nucleotide
+import com.example.model.ProteinElement
 import com.example.model.SimulationOutcome
 import com.example.model.SimulationResult
 import com.example.model.SimulationStep
@@ -21,6 +22,17 @@ import com.example.model.TileType
 object DnaSimulator {
     private const val MAX_STEPS = 1000
     private const val MAX_TAPE_LENGTH = 64
+
+    /**
+     * Longueur maximale d'un brin de test saisi manuellement dans le simulateur
+     * (dimensionnée pour tenir lisiblement dans le ruban 5' → 3' sur mobile).
+     */
+    const val MAX_CUSTOM_INPUT_LENGTH = 18
+
+    /**
+     * Longueur maximale d'un cas de test créé dans l'éditeur de niveaux personnalisés.
+     */
+    const val MAX_EDITOR_TEST_LENGTH = 16
 
     fun entryDirectionFor(entry: GridPoint, width: Int, height: Int): Direction = when {
         entry.y == 0 -> Direction.SOUTH
@@ -44,10 +56,7 @@ object DnaSimulator {
     fun isAutoOrientableNode(type: TileType): Boolean =
         type == TileType.BRANCH_CA ||
             type == TileType.BRANCH_GT ||
-            type == TileType.WRITER_C ||
-            type == TileType.WRITER_A ||
-            type == TileType.WRITER_G ||
-            type == TileType.WRITER_T
+            type.isWriter
 
     fun incomingFlowDirections(
         pt: GridPoint,
@@ -78,10 +87,6 @@ object DnaSimulator {
             }
             val nc = board[neighbor] ?: continue
             when (nc.type) {
-                TileType.BELT,
-                TileType.WRITER_C, TileType.WRITER_A, TileType.WRITER_G, TileType.WRITER_T -> {
-                    if (nc.direction == travelDir) result.add(travelDir)
-                }
                 TileType.BRANCH_CA, TileType.BRANCH_GT -> {
                     if (nc.direction == travelDir ||
                         branchFirstDirection(nc) == travelDir ||
@@ -91,6 +96,11 @@ object DnaSimulator {
                     }
                 }
                 TileType.BRIDGE, TileType.EMPTY -> Unit
+                else -> {
+                    if (nc.type == TileType.BELT || nc.type.isWriter) {
+                        if (nc.direction == travelDir) result.add(travelDir)
+                    }
+                }
             }
         }
         return result
@@ -109,19 +119,18 @@ object DnaSimulator {
                 continue
             }
             val nc = board[neighbor] ?: continue
-            when (nc.type) {
-                TileType.BELT,
-                TileType.WRITER_C, TileType.WRITER_A, TileType.WRITER_G, TileType.WRITER_T,
-                TileType.BRANCH_CA, TileType.BRANCH_GT -> {
+            when {
+                nc.type == TileType.BELT || nc.type.isWriter ||
+                    nc.type == TileType.BRANCH_CA || nc.type == TileType.BRANCH_GT -> {
                     if (nc.direction == dir) result.add(dir)
                 }
-                TileType.BRIDGE -> {
+                nc.type == TileType.BRIDGE -> {
                     val beyond = GridPoint(neighbor.x + dir.dx, neighbor.y + dir.dy)
                     if (beyond == level.exit || (board[beyond]?.type ?: TileType.EMPTY) != TileType.EMPTY) {
                         result.add(dir)
                     }
                 }
-                TileType.EMPTY -> Unit
+                else -> Unit
             }
         }
         return result
@@ -189,13 +198,14 @@ object DnaSimulator {
     ): SimulationResult {
         val input = Nucleotide.parseTape(rawInput)
         var tape = input
+        var protein = ""
         var x = level.entry.x
         var y = level.entry.y
         var dir = entryDirectionFor(level.entry, level.width, level.height)
         val steps = if (recordTrace) ArrayList<SimulationStep>(64) else ArrayList(0)
 
         if (recordTrace) {
-            steps.add(SimulationStep(0, x, y, dir, tape, StepEventType.START))
+            steps.add(SimulationStep(0, x, y, dir, tape, StepEventType.START, proteinTape = protein))
         }
 
         // Advance off the locked entry pad into the microfluidic grid.
@@ -211,45 +221,46 @@ object DnaSimulator {
             // Check exit first (accepts from any direction).
             if (x == level.exit.x && y == level.exit.y) {
                 if (recordTrace) {
-                    steps.add(SimulationStep(stepCounter, x, y, dir, tape, StepEventType.REACH_EXIT))
+                    steps.add(SimulationStep(stepCounter, x, y, dir, tape, StepEventType.REACH_EXIT, proteinTape = protein))
                 }
-                return SimulationResult(input, tape, SimulationOutcome.ACCEPTED, steps, stepCounter)
+                return SimulationResult(input, tape, SimulationOutcome.ACCEPTED, steps, stepCounter, finalProtein = protein)
             }
 
             // Out of bounds -> discarded / rejected.
             if (x !in 0 until level.width || y !in 0 until level.height) {
                 if (recordTrace) {
-                    steps.add(SimulationStep(stepCounter, x, y, dir, tape, StepEventType.FALL_OFF))
+                    steps.add(SimulationStep(stepCounter, x, y, dir, tape, StepEventType.FALL_OFF, proteinTape = protein))
                 }
-                return SimulationResult(input, tape, SimulationOutcome.REJECTED, steps, stepCounter)
+                return SimulationResult(input, tape, SimulationOutcome.REJECTED, steps, stepCounter, finalProtein = protein)
             }
 
             val cell = board[GridPoint(x, y)]
             if (cell == null || cell.type == TileType.EMPTY) {
                 if (recordTrace) {
-                    steps.add(SimulationStep(stepCounter, x, y, dir, tape, StepEventType.FALL_OFF))
+                    steps.add(SimulationStep(stepCounter, x, y, dir, tape, StepEventType.FALL_OFF, proteinTape = protein))
                 }
-                return SimulationResult(input, tape, SimulationOutcome.REJECTED, steps, stepCounter)
+                return SimulationResult(input, tape, SimulationOutcome.REJECTED, steps, stepCounter, finalProtein = protein)
             }
 
-            val stateKey = "$x,$y,${dir.ordinal},$tape"
+            val stateKey = "$x,$y,${dir.ordinal},$tape|$protein"
             if (!visited.add(stateKey)) {
                 if (recordTrace) {
-                    steps.add(SimulationStep(stepCounter, x, y, dir, tape, StepEventType.LOOP_DETECTED))
+                    steps.add(SimulationStep(stepCounter, x, y, dir, tape, StepEventType.LOOP_DETECTED, proteinTape = protein))
                 }
-                return SimulationResult(input, tape, SimulationOutcome.INFINITE_LOOP, steps, stepCounter)
+                return SimulationResult(input, tape, SimulationOutcome.INFINITE_LOOP, steps, stepCounter, finalProtein = protein)
             }
 
             var eventType = StepEventType.MOVE
             var affectedBase: Nucleotide? = null
+            var affectedProtein: ProteinElement? = null
             var nextDir = dir
 
             when (cell.type) {
                 TileType.EMPTY -> {
                     if (recordTrace) {
-                        steps.add(SimulationStep(stepCounter, x, y, dir, tape, StepEventType.FALL_OFF))
+                        steps.add(SimulationStep(stepCounter, x, y, dir, tape, StepEventType.FALL_OFF, proteinTape = protein))
                     }
-                    return SimulationResult(input, tape, SimulationOutcome.REJECTED, steps, stepCounter)
+                    return SimulationResult(input, tape, SimulationOutcome.REJECTED, steps, stepCounter, finalProtein = protein)
                 }
 
                 TileType.BELT -> {
@@ -338,6 +349,18 @@ object DnaSimulator {
                     eventType = StepEventType.WRITE_BASE
                     affectedBase = Nucleotide.T
                 }
+
+                TileType.WRITER_M, TileType.WRITER_L, TileType.WRITER_S,
+                TileType.WRITER_K, TileType.WRITER_P, TileType.WRITER_W,
+                TileType.WRITER_F, TileType.WRITER_H, TileType.WRITER_Z -> {
+                    val element = cell.type.proteinElement
+                    if (element != null) {
+                        if (protein.length < MAX_TAPE_LENGTH) protein += element.code
+                        eventType = StepEventType.WRITE_PROTEIN
+                        affectedProtein = element
+                    }
+                    nextDir = cell.direction
+                }
             }
 
             if (recordTrace) {
@@ -349,7 +372,9 @@ object DnaSimulator {
                         direction = nextDir,
                         tape = tape,
                         eventType = eventType,
-                        affectedBase = affectedBase
+                        affectedBase = affectedBase,
+                        proteinTape = protein,
+                        affectedProtein = affectedProtein
                     )
                 )
             }
@@ -360,9 +385,9 @@ object DnaSimulator {
         }
 
         if (recordTrace) {
-            steps.add(SimulationStep(stepCounter, x, y, dir, tape, StepEventType.STEP_LIMIT))
+            steps.add(SimulationStep(stepCounter, x, y, dir, tape, StepEventType.STEP_LIMIT, proteinTape = protein))
         }
-        return SimulationResult(input, tape, SimulationOutcome.MAX_STEPS, steps, stepCounter)
+        return SimulationResult(input, tape, SimulationOutcome.MAX_STEPS, steps, stepCounter, finalProtein = protein)
     }
 
     fun evaluateTestCase(
@@ -402,6 +427,23 @@ object DnaSimulator {
                         passed -> null
                         sim.outcome != SimulationOutcome.ACCEPTED -> "Brin rejeté avant la sortie"
                         else -> "Sortie ${formatTape(sim.finalTape)} ≠ attendu ${formatTape(expected)}"
+                    }
+                    TestCaseResult(testCase, sim, passed, reason)
+                }
+            }
+
+            LevelMode.PROTEIN -> {
+                if (!testCase.expectAccept) {
+                    val passed = sim.outcome == SimulationOutcome.REJECTED
+                    val reason = if (passed) null else "Attendu : Rejeté • Obtenu : Accepté"
+                    TestCaseResult(testCase, sim, passed, reason)
+                } else {
+                    val expected = ProteinElement.parseChain(testCase.expectedOutput.orEmpty())
+                    val passed = sim.outcome == SimulationOutcome.ACCEPTED && sim.finalProtein == expected
+                    val reason = when {
+                        passed -> null
+                        sim.outcome != SimulationOutcome.ACCEPTED -> "Brin rejeté avant la sortie"
+                        else -> "Protéine ${formatTape(sim.finalProtein)} ≠ attendu ${formatTape(expected)}"
                     }
                     TestCaseResult(testCase, sim, passed, reason)
                 }

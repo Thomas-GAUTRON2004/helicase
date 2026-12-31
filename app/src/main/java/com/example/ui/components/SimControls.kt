@@ -51,11 +51,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.theme.AbyssBackground
 import com.example.ui.theme.BioCyan
 import com.example.ui.theme.BioCyanGlow
@@ -174,7 +176,7 @@ private fun ExecuteButton(
         )
         Spacer(Modifier.width(4.dp))
         Text(
-            "Exécuter",
+            stringResource(R.string.control_execute),
             color = AbyssBackground,
             fontWeight = FontWeight.Bold,
             fontSize = 16.sp
@@ -212,20 +214,20 @@ fun ControlDock(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 DockIconButton(
                     icon = Icons.AutoMirrored.Filled.Undo,
-                    description = "Annuler",
+                    description = stringResource(R.string.control_undo),
                     enabled = canUndo,
                     onClick = onUndo
                 )
                 DockIconButton(
                     icon = Icons.AutoMirrored.Filled.Redo,
-                    description = "Rétablir",
+                    description = stringResource(R.string.control_redo),
                     enabled = canRedo,
                     onClick = onRedo
                 )
             }
             DockIconButton(
                 icon = Icons.Outlined.Backspace,
-                description = "Effacer",
+                description = stringResource(R.string.control_erase),
                 active = eraserActive,
                 accent = StatusRejected,
                 onClick = onToggleEraser,
@@ -238,7 +240,7 @@ fun ControlDock(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             GhostPill(
-                label = "Test",
+                label = stringResource(R.string.control_test),
                 icon = Icons.Outlined.Science,
                 onClick = onTest,
                 modifier = Modifier
@@ -316,7 +318,7 @@ fun RunHud(
             if (failed) {
                 DockIconButton(
                     icon = Icons.Outlined.Replay,
-                    description = "Rejouer",
+                    description = stringResource(R.string.control_replay),
                     onClick = onReplay,
                     modifier = Modifier.testTag("replay_failure_button")
                 )
@@ -331,7 +333,7 @@ fun RunHud(
                         .padding(horizontal = 22.dp)
                         .testTag("dismiss_failure_button")
                 ) {
-                    Text("OK", color = PrimaryPillText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(stringResource(R.string.control_ok), color = PrimaryPillText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             } else {
                 Box(
@@ -357,14 +359,14 @@ fun RunHud(
                     Spacer(Modifier.width(6.dp))
                     DockIconButton(
                         icon = Icons.Outlined.SkipNext,
-                        description = "Voir les résultats",
+                        description = stringResource(R.string.control_skip),
                         onClick = onSkip,
                         modifier = Modifier.testTag("skip_run_button")
                     )
                 }
                 DockIconButton(
                     icon = Icons.Outlined.Stop,
-                    description = "Arrêter",
+                    description = stringResource(R.string.control_stop),
                     accent = StatusRejected,
                     active = true,
                     onClick = onStop,
@@ -421,7 +423,7 @@ fun MaskedTape(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Icon(Icons.Outlined.Lock, contentDescription = "Caché", tint = TextMuted, modifier = Modifier.size(15.dp))
-        Text("••••", fontFamily = JetBrainsMonoFontFamily, fontSize = 13.sp, color = TextMuted)
+        Icon(Icons.Outlined.Lock, contentDescription = stringResource(R.string.sim_tape_hidden), tint = TextMuted, modifier = Modifier.size(15.dp))
+        Text(stringResource(R.string.sim_tape_hidden_dots), fontFamily = JetBrainsMonoFontFamily, fontSize = 13.sp, color = TextMuted)
     }
 }

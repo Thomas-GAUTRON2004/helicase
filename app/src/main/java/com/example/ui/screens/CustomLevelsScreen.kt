@@ -41,9 +41,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.LevelDefinition
 import com.example.model.LevelProgress
 import com.example.ui.components.ExportCodeDialog
@@ -101,7 +103,7 @@ fun CustomLevelsScreen(
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(
-                    text = "Atelier",
+                    text = stringResource(R.string.workshop_title),
                     style = MaterialTheme.typography.displayLarge,
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold
@@ -137,7 +139,7 @@ fun CustomLevelsScreen(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = PrimaryPillText, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Créer", fontWeight = FontWeight.Bold, color = PrimaryPillText, fontSize = 15.sp)
+                    Text(stringResource(R.string.workshop_create), fontWeight = FontWeight.Bold, color = PrimaryPillText, fontSize = 15.sp)
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -153,7 +155,7 @@ fun CustomLevelsScreen(
                 ) {
                     Icon(Icons.Default.FileDownload, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Importer", fontWeight = FontWeight.SemiBold, color = TextPrimary, fontSize = 15.sp)
+                    Text(stringResource(R.string.workshop_import), fontWeight = FontWeight.SemiBold, color = TextPrimary, fontSize = 15.sp)
                 }
             }
 
@@ -177,7 +179,7 @@ fun CustomLevelsScreen(
                             modifier = Modifier.size(44.dp)
                         )
                         Text(
-                            text = "Vide",
+                            text = stringResource(R.string.workshop_empty),
                             style = MaterialTheme.typography.titleMedium,
                             color = TextMuted
                         )
@@ -205,7 +207,7 @@ fun CustomLevelsScreen(
 
     if (showImportDialog) {
         ImportCodeDialog(
-            title = "Importer",
+            title = stringResource(R.string.dialog_import_title),
             helperText = "",
             onDismiss = { showImportDialog = false },
             onImport = { raw -> onImportRaw(raw).map { it.title } }
@@ -256,13 +258,13 @@ private fun CleanCustomLevelRow(
             )
         }
         IconButton(onClick = onEdit) {
-            Icon(Icons.Default.Edit, contentDescription = "Modifier", tint = BioCyan, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.action_edit), tint = BioCyan, modifier = Modifier.size(18.dp))
         }
         IconButton(onClick = onExport) {
-            Icon(Icons.Default.Share, contentDescription = "Exporter", tint = TextSecondary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Share, contentDescription = stringResource(R.string.action_export), tint = TextSecondary, modifier = Modifier.size(18.dp))
         }
         IconButton(onClick = onDelete) {
-            Icon(Icons.Default.DeleteOutline, contentDescription = "Supprimer", tint = BioCoral, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.action_delete), tint = BioCoral, modifier = Modifier.size(18.dp))
         }
     }
 }

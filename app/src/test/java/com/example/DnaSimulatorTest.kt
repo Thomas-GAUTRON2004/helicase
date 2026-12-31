@@ -155,9 +155,9 @@ class DnaSimulatorTest {
     @Test
     fun allPacks_haveValidUniqueLevelsAndNoDuplicateRules() {
         val packs = CampaignLevels.packs
-        assertEquals(4, packs.size)
+        assertEquals(5, packs.size)
         val allLevels = CampaignLevels.allPacksLevels
-        assertEquals(61, allLevels.size)
+        assertEquals(69, allLevels.size)
         assertEquals(allLevels.size, allLevels.map { it.id }.toSet().size)
         assertEquals(allLevels.size, allLevels.map { it.description }.toSet().size)
 
@@ -169,5 +169,77 @@ class DnaSimulatorTest {
             val uniqueInputs = level.tests.map { it.input }.toSet()
             assertEquals("Level ${level.id} has duplicate test inputs", level.tests.size, uniqueInputs.size)
         }
+    }
+
+    @Test
+    fun protein_dipeptideMK_passesAllTests() {
+        val level = com.example.data.ProteinLevels.all.first { it.id == "pr_01_dipeptide" } // 7x7, entry 3,0 -> exit 3,6
+        // BRANCH_CA at (3,2) facing SOUTH: C -> LEFT(EAST), A -> RIGHT(WEST), empty -> SOUTH to exit
+        val board = mapOf(
+            GridPoint(3, 1) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(3, 2) to GridCell(TileType.BRANCH_CA, Direction.SOUTH, mirrored = false),
+            GridPoint(4, 2) to GridCell(TileType.WRITER_M, Direction.NORTH),
+            GridPoint(4, 1) to GridCell(TileType.BELT, Direction.WEST),
+            GridPoint(2, 2) to GridCell(TileType.WRITER_K, Direction.NORTH),
+            GridPoint(2, 1) to GridCell(TileType.BELT, Direction.EAST),
+            GridPoint(3, 3) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(3, 4) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(3, 5) to GridCell(TileType.BELT, Direction.SOUTH)
+        )
+        val batch = DnaSimulator.runBatch(level, board)
+        assertTrue(
+            "All pr_01_dipeptide tests should pass, failed: ${batch.results.filter { !it.passed }.map { "${it.testCase.input}: ${it.failureReasonFr}" }}",
+            batch.allPassed
+        )
+    }
+
+    @Test
+    fun protein_signalMet_passesAllTests() {
+        val level = com.example.data.ProteinLevels.all.first { it.id == "pr_02_signal_met" } // 9x9, entry 4,0 -> exit 4,8
+        // (4,1) WRITER_M -> (4,2) BELT S -> (4,3) BRANCH_CA S (C->EAST->NORTH->WEST->(4,2), A->WEST->NORTH->EAST->(4,2))
+        // Straight from (4,3) -> (4,4) BELT S -> (4,5) BRANCH_GT S:
+        //   G -> EAST (5,5) WRITER_L N -> (5,4) BELT N -> (5,3) BELT N -> (5,2) BELT W -> (4,2)
+        //   T -> WEST (3,5) WRITER_S N -> (3,4) BELT N -> (3,3) BELT N -> (3,2) BELT E -> (4,2)
+        //   empty -> SOUTH (4,6..4,7) -> OUT (4,8)
+        val board = mapOf(
+            GridPoint(4, 1) to GridCell(TileType.WRITER_M, Direction.SOUTH),
+            GridPoint(4, 2) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(4, 3) to GridCell(TileType.BRANCH_CA, Direction.SOUTH, mirrored = false),
+            GridPoint(5, 3) to GridCell(TileType.BELT, Direction.NORTH),
+            GridPoint(5, 2) to GridCell(TileType.BELT, Direction.WEST),
+            GridPoint(3, 3) to GridCell(TileType.BELT, Direction.NORTH),
+            GridPoint(3, 2) to GridCell(TileType.BELT, Direction.EAST),
+            GridPoint(4, 4) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(4, 5) to GridCell(TileType.BRANCH_GT, Direction.SOUTH, mirrored = false),
+            GridPoint(5, 5) to GridCell(TileType.WRITER_L, Direction.EAST),
+            GridPoint(6, 5) to GridCell(TileType.BELT, Direction.NORTH),
+            GridPoint(6, 4) to GridCell(TileType.BELT, Direction.NORTH),
+            GridPoint(6, 3) to GridCell(TileType.BELT, Direction.NORTH),
+            GridPoint(6, 2) to GridCell(TileType.BELT, Direction.WEST),
+            GridPoint(3, 5) to GridCell(TileType.WRITER_S, Direction.WEST),
+            GridPoint(2, 5) to GridCell(TileType.BELT, Direction.NORTH),
+            GridPoint(2, 4) to GridCell(TileType.BELT, Direction.NORTH),
+            GridPoint(2, 3) to GridCell(TileType.BELT, Direction.NORTH),
+            GridPoint(2, 2) to GridCell(TileType.BELT, Direction.EAST),
+            GridPoint(4, 6) to GridCell(TileType.BELT, Direction.SOUTH),
+            GridPoint(4, 7) to GridCell(TileType.BELT, Direction.SOUTH)
+        )
+        val batch = DnaSimulator.runBatch(level, board)
+        assertTrue(
+            "All pr_02_signal_met tests should pass, failed: ${batch.results.filter { !it.passed }.map { "${it.testCase.input}: ${it.failureReasonFr}" }}",
+            batch.allPassed
+        )
+    }
+
+    @Test
+    fun protein_disulfideAndWriterShortCodesAreUnique() {
+        val codes = TileType.entries.map { it.shortCode }
+        assertEquals("TileType shortCodes must be unique", codes.size, codes.toSet().size)
+        val board = mapOf(
+            GridPoint(1, 1) to GridCell(TileType.WRITER_M, Direction.SOUTH),
+            GridPoint(2, 2) to GridCell(TileType.WRITER_K, Direction.EAST),
+            GridPoint(3, 3) to GridCell(TileType.WRITER_Z, Direction.NORTH)
+        )
+        assertEquals(board, ShareCodec.decodeBoardCompact(ShareCodec.encodeBoardCompact(board)))
     }
 }

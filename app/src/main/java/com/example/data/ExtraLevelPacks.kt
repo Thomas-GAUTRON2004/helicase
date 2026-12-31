@@ -200,7 +200,7 @@ object ExtraLevelPacks {
                 targetHidden = 26
             ) { s -> s.endsWith("TAA") || s.endsWith("TAG") }
         )
-    )
+    ).map(LevelHints::attach)
 
     val automataLevels: List<LevelDefinition> = listOf(
         // 1. Binary divisible by 3 (C=1, A=0)
@@ -383,5 +383,5 @@ object ExtraLevelPacks {
                 targetHidden = 26
             ) { isDyckBalanced(it) }
         )
-    )
+    ).map(LevelHints::attach)
 }

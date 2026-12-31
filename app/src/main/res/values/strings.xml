@@ -1,3 +1,88 @@
 <resources>
     <string name="app_name">Hélicase</string>
+
+    <!-- Navigation -->
+    <string name="nav_campaign">Campagne</string>
+    <string name="nav_workshop">Atelier</string>
+    <string name="nav_sandbox">Libre</string>
+
+    <!-- Home -->
+    <string name="home_counter_format">%1$d/%2$d</string>
+    <string name="home_level_button_format">%1$02d · %2$s</string>
+
+    <!-- Custom Levels / Workshop -->
+    <string name="workshop_title">Atelier</string>
+    <string name="workshop_create">Créer</string>
+    <string name="workshop_import">Importer</string>
+    <string name="workshop_empty">Vide</string>
+
+    <!-- Simulator Header & Labels -->
+    <string name="sim_back_desc">Retour</string>
+    <string name="sim_hint_tools_desc">Indice et outils</string>
+    <string name="sim_examples_desc">Voir les exemples</string>
+    <string name="sim_level_sandbox">Libre</string>
+    <string name="sim_level_custom">Perso</string>
+    <string name="sim_level_custom_full">Niveau perso</string>
+    <string name="sim_level_number_format">Niveau %1$d</string>
+    <string name="sim_board_content_desc">Grille ADN %1$d par %2$d</string>
+
+    <!-- Simulator Run & Controls -->
+    <string name="sim_status_running">Exécution</string>
+    <string name="sim_status_test">Test</string>
+    <string name="sim_status_failed">Échec</string>
+    <string name="sim_status_failed_prefix">✗ %1$s</string>
+    <string name="sim_fail_reject_expected_exit">Rejet ≠ Sortie</string>
+    <string name="sim_fail_exit_expected_reject">Sortie ≠ Rejet</string>
+    <string name="sim_fail_mismatch_output">≠ Sortie</string>
+    <string name="sim_tape_empty">vide</string>
+    <string name="sim_tape_hidden">Caché</string>
+    <string name="sim_tape_hidden_dots">••••</string>
+
+    <string name="control_undo">Annuler</string>
+    <string name="control_redo">Rétablir</string>
+    <string name="control_erase">Effacer</string>
+    <string name="control_test">Test</string>
+    <string name="control_execute">Exécuter</string>
+    <string name="control_replay">Rejouer</string>
+    <string name="control_ok">OK</string>
+    <string name="control_skip">Voir les résultats</string>
+    <string name="control_stop">Arrêter</string>
+    <string name="control_rotate">Pivoter 90°</string>
+    <string name="control_mirror">Inverser branches</string>
+    <string name="control_backspace">Effacer une base</string>
+
+    <!-- Batch Results Sheet -->
+    <string name="result_stamp_passed">VALIDÉ</string>
+    <string name="result_stamp_failed">ÉCHEC</string>
+    <string name="result_stat_tests">Tests</string>
+    <string name="result_stat_parts">Pièces</string>
+    <string name="result_stat_cycles">Cycles</string>
+    <string name="result_action_next">Suivant</string>
+    <string name="result_action_fix">Corriger</string>
+    <string name="result_toggle_hide">Masquer</string>
+    <string name="result_toggle_details">Détail</string>
+    <string name="result_close">Fermer</string>
+
+    <!-- Dialogs & Misc -->
+    <string name="dialog_import_title">Importer</string>
+    <string name="desc_validated">Validé</string>
+    <string name="action_edit">Modifier</string>
+    <string name="action_export">Exporter</string>
+    <string name="action_delete">Supprimer</string>
+
+    <!-- Progressive Hints -->
+    <string name="tools_title">Outils</string>
+    <string name="tools_hints_title">Indices</string>
+    <string name="tools_hints_counter">%1$d/%2$d</string>
+    <string name="tools_hint_number">%1$d</string>
+    <string name="tools_reveal_next_hint">Afficher l\'indice %1$d/%2$d</string>
+    <string name="tools_all_hints_revealed">Tous les indices sont affichés</string>
+    <string name="tools_hint_diagram_expand_desc">Agrandir le schéma d\'indice</string>
+    <string name="tools_hint_diagram_title">Indice %1$d · %2$s</string>
+
+    <!-- Protein Synthesis Mode -->
+    <string name="tools_protein_legend">Éléments protéiques</string>
+    <string name="examples_col_protein">Protéine</string>
+    <string name="sim_protein_n">N</string>
+    <string name="sim_protein_c">C</string>
 </resources>

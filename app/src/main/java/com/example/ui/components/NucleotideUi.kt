@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.Nucleotide
+import com.example.model.ProteinElement
 import com.example.ui.theme.AbyssBackground
 import com.example.ui.theme.BioAmber
 import com.example.ui.theme.BioAmberDark
@@ -44,6 +45,15 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LabBorder
 import com.example.ui.theme.LabBorderBright
 import com.example.ui.theme.LabSurface
+import com.example.ui.theme.ProtBond
+import com.example.ui.theme.ProtHis
+import com.example.ui.theme.ProtLeu
+import com.example.ui.theme.ProtLys
+import com.example.ui.theme.ProtMet
+import com.example.ui.theme.ProtPhe
+import com.example.ui.theme.ProtPro
+import com.example.ui.theme.ProtSer
+import com.example.ui.theme.ProtTrp
 import com.example.ui.theme.TextMuted
 
 fun Nucleotide.primaryColor(): Color = when (this) {
@@ -65,6 +75,123 @@ fun Nucleotide.containerColor(): Color = when (this) {
     Nucleotide.A -> BioCoralDark
     Nucleotide.G -> BioEmeraldDark
     Nucleotide.T -> BioAmberDark
+}
+
+fun ProteinElement.primaryColor(): Color = when (this) {
+    ProteinElement.M -> ProtMet
+    ProteinElement.L -> ProtLeu
+    ProteinElement.S -> ProtSer
+    ProteinElement.K -> ProtLys
+    ProteinElement.P -> ProtPro
+    ProteinElement.W -> ProtTrp
+    ProteinElement.F -> ProtPhe
+    ProteinElement.H -> ProtHis
+    ProteinElement.Z -> ProtBond
+}
+
+@Composable
+fun ProteinBead(
+    element: ProteinElement,
+    modifier: Modifier = Modifier,
+    size: Dp = 22.dp,
+    solid: Boolean = true
+) {
+    val fg = element.primaryColor()
+    val shape = if (element.isBond) RoundedCornerShape(5.dp) else RoundedCornerShape(size * 0.30f)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .then(
+                if (element.isBond) Modifier.height(size).padding(horizontal = 0.dp)
+                else Modifier.size(size)
+            )
+            .clip(shape)
+            .background(if (solid) fg else fg.copy(alpha = 0.16f))
+            .then(
+                if (solid && !element.isBond) Modifier
+                else Modifier.border(
+                    width = 1.2.dp,
+                    color = fg,
+                    shape = shape
+                )
+            )
+            .then(if (element.isBond) Modifier.padding(horizontal = 4.dp) else Modifier)
+    ) {
+        Text(
+            text = element.label,
+            fontFamily = JetBrainsMonoFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = if (element.isBond) (size.value * 0.42f).sp else (size.value * 0.52f).sp,
+            color = if (solid) Color(0xFF14181E) else fg,
+            lineHeight = (size.value * 0.56f).sp,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+fun ProteinChainRibbon(
+    chain: String,
+    modifier: Modifier = Modifier,
+    beadSize: Dp = 22.dp,
+    solid: Boolean = true,
+    dashedEmpty: Boolean = false,
+    emptyLabel: String = "∅"
+) {
+    val scroll = rememberScrollState()
+    Row(
+        modifier = modifier.horizontalScroll(scroll),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        if (chain.isEmpty()) {
+            if (dashedEmpty) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .height(beadSize)
+                        .clip(RoundedCornerShape(beadSize * 0.30f))
+                ) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        drawRoundRect(
+                            color = LabBorderBright,
+                            cornerRadius = CornerRadius(size.height * 0.3f, size.height * 0.3f),
+                            style = Stroke(
+                                width = 1.2.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(
+                                    floatArrayOf(4.dp.toPx(), 3.dp.toPx()),
+                                    0f
+                                )
+                            )
+                        )
+                    }
+                    Text(
+                        text = emptyLabel,
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontSize = 11.sp,
+                        color = TextMuted,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                }
+            } else {
+                Text(
+                    text = emptyLabel,
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontSize = 11.sp,
+                    color = TextMuted
+                )
+            }
+        } else {
+            chain.forEach { ch ->
+                val element = ProteinElement.fromChar(ch) ?: return@forEach
+                ProteinBead(
+                    element = element,
+                    size = beadSize,
+                    solid = solid
+                )
+            }
+        }
+    }
 }
 
 @Composable

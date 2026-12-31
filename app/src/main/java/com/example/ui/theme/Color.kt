@@ -46,3 +46,15 @@ val TextMuted = Color(0xFF8A93A3)          // relevé pour un contraste >= 4.5:1
 val StatusAccepted = Color(0xFF2EE58B)
 val StatusRejected = Color(0xFFFF6B6B)
 val StatusWarning = Color(0xFFFACC15)
+
+// Protein chapter amino acid & disulfide bridge palette (distinct from C/A/G/T)
+val ProtMet = Color(0xFFA78BFA)   // M — Méthionine (Start) — Violet
+val ProtLeu = Color(0xFF2DD4BF)   // L — Leucine — Turquoise
+val ProtSer = Color(0xFFF472B6)   // S — Sérine — Rose
+val ProtLys = Color(0xFF60A5FA)   // K — Lysine — Bleu cobalt
+val ProtPro = Color(0xFFA3E635)   // P — Proline — Vert lime
+val ProtTrp = Color(0xFFE879F9)   // W — Tryptophane — Fuchsia
+val ProtPhe = Color(0xFFFB7185)   // F — Phénylalanine — Rubis
+val ProtHis = Color(0xFF818CF8)   // H — Histidine — Indigo
+val ProtBond = Color(0xFFCBD5E1)  // Z — Pont disulfure S–S — Argent
+

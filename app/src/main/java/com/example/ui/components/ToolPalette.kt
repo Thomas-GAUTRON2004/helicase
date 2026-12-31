@@ -45,9 +45,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import kotlin.math.abs
 import com.example.model.Direction
 import com.example.model.Nucleotide
@@ -96,6 +98,15 @@ fun ToolPaletteBar(
         TileType.WRITER_A,
         TileType.WRITER_G,
         TileType.WRITER_T,
+        TileType.WRITER_M,
+        TileType.WRITER_L,
+        TileType.WRITER_S,
+        TileType.WRITER_K,
+        TileType.WRITER_P,
+        TileType.WRITER_W,
+        TileType.WRITER_F,
+        TileType.WRITER_H,
+        TileType.WRITER_Z,
         TileType.BRIDGE
     ).filter { it in allowedTools }
 
@@ -204,21 +215,44 @@ fun ToolPaletteBar(
                         .testTag("tool_${tool.name.lowercase()}"),
                     contentAlignment = Alignment.Center
                 ) {
-                    GeometricTilePreview(
-                        type = tool,
-                        mirrored = currentMirrored,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .graphicsLayer {
-                                if (isSelected) {
-                                    rotationZ = when (tool) {
-                                        TileType.BELT -> currentDirection.degrees
-                                        TileType.BRANCH_CA, TileType.BRANCH_GT -> currentDirection.degrees - 90f
-                                        else -> 0f
+                    val proteinEl = tool.proteinElement
+                    if (proteinEl != null) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            GeometricTilePreview(
+                                type = tool,
+                                mirrored = currentMirrored,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Text(
+                                text = proteinEl.label,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = if (proteinEl.isBond) 9.sp else 11.sp,
+                                color = proteinEl.primaryColor(),
+                                lineHeight = 11.sp,
+                                maxLines = 1
+                            )
+                        }
+                    } else {
+                        GeometricTilePreview(
+                            type = tool,
+                            mirrored = currentMirrored,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .graphicsLayer {
+                                    if (isSelected) {
+                                        rotationZ = when (tool) {
+                                            TileType.BELT -> currentDirection.degrees
+                                            TileType.BRANCH_CA, TileType.BRANCH_GT -> currentDirection.degrees - 90f
+                                            else -> 0f
+                                        }
                                     }
                                 }
-                            }
-                    )
+                        )
+                    }
                 }
             }
         }
@@ -238,7 +272,7 @@ fun ToolPaletteBar(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.RotateRight,
-                    contentDescription = "Pivoter 90°",
+                    contentDescription = stringResource(R.string.control_rotate),
                     tint = TextPrimary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -260,7 +294,7 @@ fun ToolPaletteBar(
             ) {
                 Icon(
                     imageVector = Icons.Default.Flip,
-                    contentDescription = "Inverser branches",
+                    contentDescription = stringResource(R.string.control_mirror),
                     tint = if (currentMirrored) BioCoral else TextSecondary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -315,7 +349,7 @@ fun NucleotideKeyboard(
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.Backspace,
-                contentDescription = "Effacer une base",
+                contentDescription = stringResource(R.string.control_backspace),
                 tint = TextSecondary,
                 modifier = Modifier.size(18.dp)
             )

@@ -28,6 +28,38 @@ enum class Nucleotide(val code: Char, val classicCode: Char, val labelFr: String
 }
 
 /**
+ * Eléments protéiques (8 acides aminés réels + 1 pont disulfure S–S) synthétisés
+ * sur une chaîne de sortie dédiée à partir du brin d'ADN d'entrée.
+ * Aucun code à 1 lettre ne chevauche les bases ADN (C, A, G, T) ni leurs alias classiques (B, R, Y).
+ */
+enum class ProteinElement(
+    val code: Char,
+    val label: String,
+    val nameFr: String,
+    val isBond: Boolean = false
+) {
+    M('M', "M", "Méthionine"),
+    L('L', "L", "Leucine"),
+    S('S', "S", "Sérine"),
+    K('K', "K", "Lysine"),
+    P('P', "P", "Proline"),
+    W('W', "W", "Tryptophane"),
+    F('F', "F", "Phénylalanine"),
+    H('H', "H", "Histidine"),
+    Z('Z', "S-S", "Pont disulfure", isBond = true);
+
+    companion object {
+        fun fromChar(ch: Char): ProteinElement? {
+            val upper = ch.uppercaseChar()
+            return entries.firstOrNull { it.code == upper }
+        }
+
+        fun parseChain(raw: String): String =
+            raw.mapNotNull { fromChar(it)?.code }.joinToString("")
+    }
+}
+
+/**
  * Cardinal movement directions on the microfluidic DNA chip grid.
  */
 enum class Direction(val dx: Int, val dy: Int, val degrees: Float) {
@@ -62,7 +94,12 @@ enum class Direction(val dx: Int, val dy: Int, val degrees: Float) {
     }
 }
 
-enum class TileType(val shortCode: String, val labelFr: String, val supportsMirror: Boolean = false) {
+enum class TileType(
+    val shortCode: String,
+    val labelFr: String,
+    val supportsMirror: Boolean = false,
+    val proteinElement: ProteinElement? = null
+) {
     EMPTY(".", "Effacer"),
     BELT("=", "Convoyeur"),
     BRIDGE("+", "Pont"),
@@ -71,11 +108,25 @@ enum class TileType(val shortCode: String, val labelFr: String, val supportsMirr
     WRITER_C("C", "Base C"),
     WRITER_A("A", "Base A"),
     WRITER_G("G", "Base G"),
-    WRITER_T("T", "Base T");
+    WRITER_T("T", "Base T"),
+    WRITER_M("M", "Met (M)", proteinElement = ProteinElement.M),
+    WRITER_L("L", "Leu (L)", proteinElement = ProteinElement.L),
+    WRITER_S("S", "Ser (S)", proteinElement = ProteinElement.S),
+    WRITER_K("k", "Lys (K)", proteinElement = ProteinElement.K),
+    WRITER_P("P", "Pro (P)", proteinElement = ProteinElement.P),
+    WRITER_W("W", "Trp (W)", proteinElement = ProteinElement.W),
+    WRITER_F("F", "Phe (F)", proteinElement = ProteinElement.F),
+    WRITER_H("H", "His (H)", proteinElement = ProteinElement.H),
+    WRITER_Z("Z", "Pont S-S", proteinElement = ProteinElement.Z);
 
     val isRotatable: Boolean get() = this != EMPTY && this != BRIDGE
+    val isProteinWriter: Boolean get() = proteinElement != null
+    val isWriter: Boolean get() = this == WRITER_C || this == WRITER_A || this == WRITER_G || this == WRITER_T || isProteinWriter
 
     companion object {
+        val dnaTools: Set<TileType> by lazy { entries.filterNot { it.isProteinWriter }.toSet() }
+        val proteinWriterTools: Set<TileType> by lazy { entries.filter { it.isProteinWriter }.toSet() }
+
         fun fromShortCode(code: String): TileType =
             entries.firstOrNull { it.shortCode == code } ?: EMPTY
     }
@@ -96,7 +147,8 @@ data class GridPoint(val x: Int, val y: Int)
 
 enum class LevelMode(val labelFr: String) {
     FILTER("Filtre (Accepter / Rejeter)"),
-    TRANSFORM("Transformation de brin")
+    TRANSFORM("Transformation de brin"),
+    PROTEIN("Synthèse de protéine")
 }
 
 data class TestCase(
@@ -118,6 +170,7 @@ data class LevelDefinition(
     val subtitle: String,
     val description: String,
     val hint: String = "",
+    val hints: List<String> = emptyList(),
     val width: Int = 7,
     val height: Int = 7,
     val entry: GridPoint = GridPoint(3, 0),
@@ -128,7 +181,17 @@ data class LevelDefinition(
     val isCustom: Boolean = false,
     val isSandbox: Boolean = false,
     val parParts: Int = 0
-)
+) {
+    val resolvedHints: List<String>
+        get() = hints
+            .filter { it.isNotBlank() }
+            .ifEmpty { if (hint.isNotBlank()) listOf(hint) else emptyList() }
+            .take(MAX_HINTS)
+
+    companion object {
+        const val MAX_HINTS = 3
+    }
+}
 
 data class CampaignPack(
     val id: String,

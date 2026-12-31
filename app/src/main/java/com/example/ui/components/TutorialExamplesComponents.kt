@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,7 +39,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +52,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -54,12 +61,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.VisualHints
 import com.example.engine.DnaSimulator
 import com.example.model.LevelDefinition
 import com.example.model.LevelMode
 import com.example.model.PreviewPathTrace
+import com.example.model.ProteinElement
 import com.example.model.TestCase
 import com.example.model.TileType
+import com.example.model.VisualHintDiagram
 import com.example.ui.theme.BioAmber
 import com.example.ui.theme.BioCoral
 import com.example.ui.theme.BioCyan
@@ -341,12 +352,16 @@ fun ExamplesBottomSheet(
                     )
                     Spacer(Modifier.width(34.dp))
                     Text(
-                        text = if (level.mode == LevelMode.TRANSFORM) "Sortie" else "Destination",
+                        text = when (level.mode) {
+                            LevelMode.TRANSFORM -> "Sortie"
+                            LevelMode.PROTEIN -> stringResource(R.string.examples_col_protein)
+                            LevelMode.FILTER -> "Destination"
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = TextSecondary,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.End,
-                        modifier = Modifier.width(104.dp)
+                        modifier = Modifier.width(116.dp)
                     )
                 }
 
@@ -357,7 +372,7 @@ fun ExamplesBottomSheet(
                     HorizontalDivider(color = LabBorderSoft, thickness = 1.dp)
                     ExampleSheetRow(
                         testCase = tc,
-                        isTransform = level.mode == LevelMode.TRANSFORM,
+                        mode = level.mode,
                         onClick = {
                             onDismiss()
                             onTraceSequence(tc)
@@ -404,7 +419,7 @@ fun ExamplesBottomSheet(
 @Composable
 private fun ExampleSheetRow(
     testCase: TestCase,
-    isTransform: Boolean,
+    mode: LevelMode,
     onClick: () -> Unit
 ) {
     Row(
@@ -437,24 +452,41 @@ private fun ExampleSheetRow(
                 .size(16.dp)
         )
 
-        if (isTransform && testCase.expectedOutput != null) {
-            Box(
-                contentAlignment = Alignment.CenterEnd,
-                modifier = Modifier.width(104.dp)
-            ) {
-                DnaTapeRibbon(
-                    tape = testCase.expectedOutput,
-                    beadSize = 21.dp,
-                    solid = true,
-                    dashedEmpty = true,
-                    emptyLabel = "vide"
+        when {
+            mode == LevelMode.PROTEIN && testCase.expectAccept && testCase.expectedOutput != null -> {
+                Box(
+                    contentAlignment = Alignment.CenterEnd,
+                    modifier = Modifier.width(116.dp)
+                ) {
+                    ProteinChainRibbon(
+                        chain = testCase.expectedOutput,
+                        beadSize = 21.dp,
+                        solid = true,
+                        dashedEmpty = true,
+                        emptyLabel = "vide"
+                    )
+                }
+            }
+            mode == LevelMode.TRANSFORM && testCase.expectedOutput != null -> {
+                Box(
+                    contentAlignment = Alignment.CenterEnd,
+                    modifier = Modifier.width(116.dp)
+                ) {
+                    DnaTapeRibbon(
+                        tape = testCase.expectedOutput,
+                        beadSize = 21.dp,
+                        solid = true,
+                        dashedEmpty = true,
+                        emptyLabel = "vide"
+                    )
+                }
+            }
+            else -> {
+                DestinationPill(
+                    accepted = testCase.expectAccept,
+                    modifier = Modifier.width(116.dp)
                 )
             }
-        } else {
-            DestinationPill(
-                accepted = testCase.expectAccept,
-                modifier = Modifier.width(104.dp)
-            )
         }
     }
 }
@@ -530,6 +562,8 @@ private fun MiniHexagonIcon(color: Color, modifier: Modifier = Modifier) {
 @Composable
 fun QuickToolsSheet(
     level: LevelDefinition,
+    revealedHintsCount: Int = 0,
+    onRevealNextHint: (() -> Unit)? = null,
     speedLabel: String,
     onCycleSpeed: () -> Unit,
     onOpenImport: () -> Unit,
@@ -538,6 +572,11 @@ fun QuickToolsSheet(
     onResetBoard: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val hints = remember(level.id, level.hint, level.hints) { level.resolvedHints }
+    var localRevealed by remember(level.id) { mutableIntStateOf(0) }
+    val effectiveRevealed = (if (onRevealNextHint != null) revealedHintsCount else localRevealed)
+        .coerceIn(0, hints.size)
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -556,17 +595,31 @@ fun QuickToolsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Outils",
+                text = stringResource(R.string.tools_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold
             )
+
+            val visualHints = remember(level.id) { VisualHints.forLevel(level.id) }
+            if (hints.isNotEmpty()) {
+                ProgressiveHintsCard(
+                    hints = hints,
+                    visualHints = visualHints,
+                    revealedCount = effectiveRevealed,
+                    onRevealNext = {
+                        if (onRevealNextHint != null) onRevealNextHint()
+                        else localRevealed = (localRevealed + 1).coerceAtMost(hints.size)
+                    }
+                )
+            }
 
             if (TileType.BRANCH_CA in level.allowedTools || TileType.BRANCH_GT in level.allowedTools) {
                 Column(
@@ -592,6 +645,13 @@ fun QuickToolsSheet(
                         )
                     }
                 }
+            }
+
+            val proteinElements = remember(level.allowedTools) {
+                level.allowedTools.mapNotNull { it.proteinElement }
+            }
+            if (proteinElements.isNotEmpty()) {
+                ProteinLegendCard(elements = proteinElements)
             }
 
             Row(
@@ -620,6 +680,188 @@ fun QuickToolsSheet(
                 TextButton(onClick = { onDismiss(); onResetBoard() }) {
                     Text("Vider", color = StatusRejected, fontWeight = FontWeight.SemiBold)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProgressiveHintsCard(
+    hints: List<String>,
+    visualHints: List<VisualHintDiagram>,
+    revealedCount: Int,
+    onRevealNext: () -> Unit
+) {
+    val allRevealed = revealedCount >= hints.size
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(LabSurfaceElevated)
+            .border(1.dp, LabBorderSoft, RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Lightbulb,
+                    contentDescription = null,
+                    tint = BioAmber,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = stringResource(R.string.tools_hints_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Text(
+                text = stringResource(R.string.tools_hints_counter, revealedCount, hints.size),
+                fontFamily = JetBrainsMonoFontFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (revealedCount > 0) BioAmber else TextMuted
+            )
+        }
+
+        hints.forEachIndexed { idx, text ->
+            val visible = idx < revealedCount
+            val diagram = visualHints.getOrNull(idx)
+            AnimatedVisibility(visible = visible) {
+                val annotated = remember(text) { highlightBasesInText(text) }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LabSurface)
+                        .border(1.dp, LabBorderSoft, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 9.dp)
+                        .testTag("revealed_hint_${idx + 1}"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(BioAmber.copy(alpha = 0.16f))
+                                .border(1.dp, BioAmber.copy(alpha = 0.45f), CircleShape)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.tools_hint_number, idx + 1),
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BioAmber
+                            )
+                        }
+                        Text(
+                            text = annotated,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextPrimary,
+                            lineHeight = 18.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (diagram != null) {
+                        VisualHintDiagramCard(
+                            diagram = diagram,
+                            hintIndex = idx + 1
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!allRevealed) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(CircleShape)
+                    .background(BioAmber.copy(alpha = 0.14f))
+                    .border(1.dp, BioAmber.copy(alpha = 0.45f), CircleShape)
+                    .clickable(onClick = onRevealNext)
+                    .testTag("reveal_hint_button")
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.tools_reveal_next_hint,
+                        revealedCount + 1,
+                        hints.size
+                    ),
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = BioAmber
+                )
+            }
+        } else {
+            Text(
+                text = stringResource(R.string.tools_all_hints_revealed),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProteinLegendCard(elements: List<ProteinElement>) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(LabSurfaceElevated)
+            .border(1.dp, LabBorderSoft, RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.tools_protein_legend),
+            style = MaterialTheme.typography.titleSmall,
+            color = TextPrimary,
+            fontWeight = FontWeight.SemiBold
+        )
+        elements.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                pair.forEach { el ->
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ProteinBead(element = el, size = 22.dp, solid = true)
+                        Text(
+                            text = el.nameFr,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                            maxLines = 1
+                        )
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }

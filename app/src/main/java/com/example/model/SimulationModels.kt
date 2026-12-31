@@ -14,6 +14,7 @@ enum class StepEventType {
     BRANCH_MATCH_SECOND,
     BRANCH_DEFAULT,
     WRITE_BASE,
+    WRITE_PROTEIN,
     REACH_EXIT,
     FALL_OFF,
     LOOP_DETECTED,
@@ -27,7 +28,9 @@ data class SimulationStep(
     val direction: Direction,
     val tape: String,
     val eventType: StepEventType,
-    val affectedBase: Nucleotide? = null
+    val affectedBase: Nucleotide? = null,
+    val proteinTape: String = "",
+    val affectedProtein: ProteinElement? = null
 )
 
 data class SimulationResult(
@@ -35,7 +38,8 @@ data class SimulationResult(
     val finalTape: String,
     val outcome: SimulationOutcome,
     val steps: List<SimulationStep>,
-    val stepCount: Int
+    val stepCount: Int,
+    val finalProtein: String = ""
 )
 
 data class TestCaseResult(

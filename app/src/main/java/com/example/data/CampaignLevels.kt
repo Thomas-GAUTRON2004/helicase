@@ -295,7 +295,7 @@ object CampaignLevels {
                 }.joinToString("")
             }
         )
-    )
+    ).map(LevelHints::attach)
 
     val packs: List<CampaignPack> by lazy {
         listOf(
@@ -322,6 +322,12 @@ object CampaignLevels {
                 title = "Automates",
                 shortTitle = "Automates",
                 levels = ExtraLevelPacks.automataLevels
+            ),
+            CampaignPack(
+                id = "pack_proteins",
+                title = "Protéines",
+                shortTitle = "Protéines",
+                levels = ProteinLevels.all
             )
         )
     }

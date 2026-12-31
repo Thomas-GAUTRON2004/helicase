@@ -25,32 +25,17 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.outlined.Backspace
-import androidx.compose.material.icons.outlined.Cancel
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Replay
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,25 +45,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.engine.DnaSimulator
-import com.example.model.BatchRunResult
+import com.example.R
 import com.example.model.Direction
 import com.example.model.GridPoint
 import com.example.model.PreviewPathTrace
-import com.example.model.TestCaseResult
 import com.example.model.TileType
 import com.example.ui.SimulatorUiState
+import com.example.ui.components.BatchResultsContent
 import com.example.ui.components.BoardDragController
 import com.example.ui.components.ControlDock
 import com.example.ui.components.DnaBoardCanvas
@@ -96,13 +80,7 @@ import com.example.ui.components.highlightBasesInText
 import com.example.ui.theme.AbyssBackground
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LabBorder
-import com.example.ui.theme.LabBorderSoft
 import com.example.ui.theme.LabSurface
-import com.example.ui.theme.LabSurfaceElevated
-import com.example.ui.theme.PrimaryPillText
-import com.example.ui.theme.PrimaryPillWhite
-import com.example.ui.theme.StatusAccepted
-import com.example.ui.theme.StatusRejected
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -149,6 +127,7 @@ fun SimulatorScreen(
     var showToolsSheet by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
+    val revealedHintsByLevel = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
 
     val density = androidx.compose.ui.platform.LocalDensity.current
     val dragController = remember { BoardDragController() }
@@ -204,15 +183,15 @@ fun SimulatorScreen(
         ) {
             CircularHeaderButton(
                 icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                contentDescription = "Retour",
+                contentDescription = stringResource(R.string.sim_back_desc),
                 onClick = onBack,
                 modifier = Modifier.testTag("sim_back_button")
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (state.level.isSandbox) "Libre"
-                    else if (state.level.isCustom) "Perso"
-                    else "Niveau ${state.level.index}",
+                    text = if (state.level.isSandbox) stringResource(R.string.sim_level_sandbox)
+                    else if (state.level.isCustom) stringResource(R.string.sim_level_custom)
+                    else stringResource(R.string.sim_level_number_format, state.level.index),
                     style = MaterialTheme.typography.labelLarge,
                     color = TextSecondary,
                     fontSize = 12.sp
@@ -228,7 +207,7 @@ fun SimulatorScreen(
             }
             CircularHeaderButton(
                 icon = Icons.Outlined.Lightbulb,
-                contentDescription = "Indice et outils",
+                contentDescription = stringResource(R.string.sim_hint_tools_desc),
                 onClick = { showToolsSheet = true },
                 modifier = Modifier.testTag("sim_hint_button")
             )
@@ -266,7 +245,7 @@ fun SimulatorScreen(
             ) {
                 Icon(
                     Icons.Outlined.Info,
-                    contentDescription = "Voir les exemples",
+                    contentDescription = stringResource(R.string.sim_examples_desc),
                     tint = TextSecondary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -338,18 +317,21 @@ fun SimulatorScreen(
                     when {
                         failed.simulation.outcome == com.example.model.SimulationOutcome.INFINITE_LOOP -> "∞"
                         failed.simulation.outcome == com.example.model.SimulationOutcome.MAX_STEPS -> "⏱"
-                        failed.testCase.expectAccept && failed.simulation.outcome != com.example.model.SimulationOutcome.ACCEPTED -> "Rejet ≠ Sortie"
-                        !failed.testCase.expectAccept && failed.simulation.outcome == com.example.model.SimulationOutcome.ACCEPTED -> "Sortie ≠ Rejet"
-                        else -> "≠ Sortie"
+                        failed.testCase.expectAccept && failed.simulation.outcome != com.example.model.SimulationOutcome.ACCEPTED ->
+                            stringResource(R.string.sim_fail_reject_expected_exit)
+                        !failed.testCase.expectAccept && failed.simulation.outcome == com.example.model.SimulationOutcome.ACCEPTED ->
+                            stringResource(R.string.sim_fail_exit_expected_reject)
+                        else -> stringResource(R.string.sim_fail_mismatch_output)
                     }
                 } else null
 
                 RunHud(
                     title = if (state.runTotalCount > 0) "${state.runCurrentIndex}/${state.runTotalCount}" else "—",
                     status = when {
-                        failed != null && !state.isPlaying -> "✗ ${failBadge ?: "Échec"}"
-                        state.isBatchAnimating -> "Exécution"
-                        else -> "Test"
+                        failed != null && !state.isPlaying ->
+                            stringResource(R.string.sim_status_failed_prefix, failBadge ?: stringResource(R.string.sim_status_failed))
+                        state.isBatchAnimating -> stringResource(R.string.sim_status_running)
+                        else -> stringResource(R.string.sim_status_test)
                     },
                     failed = failed != null && !state.isPlaying,
                     speedLabel = state.speed.label,
@@ -359,6 +341,42 @@ fun SimulatorScreen(
                         val hidden = state.isRunTapeMasked || (failed?.testCase?.isHidden == true)
                         if (hidden) {
                             MaskedTape(mod)
+                        } else if (state.level.mode == com.example.model.LevelMode.PROTEIN) {
+                            Column(
+                                modifier = mod,
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                DnaTapeRibbon(
+                                    tape = if (failed != null && !state.isPlaying) failed.testCase.input
+                                    else (state.activeStep?.tape ?: state.customTestInput),
+                                    beadSize = 22.dp,
+                                    solid = true,
+                                    dashedEmpty = true,
+                                    emptyLabel = stringResource(R.string.sim_tape_empty)
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "${stringResource(R.string.sim_protein_n)}→${stringResource(R.string.sim_protein_c)}",
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontSize = 10.sp,
+                                        color = TextMuted
+                                    )
+                                    com.example.ui.components.ProteinChainRibbon(
+                                        chain = if (failed != null && !state.isPlaying) {
+                                            failed.simulation.finalProtein
+                                        } else {
+                                            state.activeStep?.proteinTape.orEmpty()
+                                        },
+                                        beadSize = 20.dp,
+                                        solid = true,
+                                        dashedEmpty = true,
+                                        emptyLabel = stringResource(R.string.sim_tape_empty)
+                                    )
+                                }
+                            }
                         } else {
                             DnaTapeRibbon(
                                 tape = if (failed != null && !state.isPlaying) failed.testCase.input
@@ -366,7 +384,7 @@ fun SimulatorScreen(
                                 beadSize = 24.dp,
                                 solid = true,
                                 dashedEmpty = true,
-                                emptyLabel = "vide",
+                                emptyLabel = stringResource(R.string.sim_tape_empty),
                                 modifier = mod
                             )
                         }
@@ -447,8 +465,14 @@ fun SimulatorScreen(
     }
 
     if (showToolsSheet) {
+        val currentRevealed = revealedHintsByLevel[state.level.id] ?: 0
+        val maxHints = state.level.resolvedHints.size
         QuickToolsSheet(
             level = state.level,
+            revealedHintsCount = currentRevealed,
+            onRevealNextHint = {
+                revealedHintsByLevel[state.level.id] = (currentRevealed + 1).coerceAtMost(maxHints)
+            },
             speedLabel = state.speed.label,
             onCycleSpeed = onCycleSpeed,
             onOpenImport = { showToolsSheet = false; showImportDialog = true },
@@ -469,7 +493,7 @@ fun SimulatorScreen(
 
     if (showImportDialog) {
         ImportCodeDialog(
-            title = "Importer",
+            title = stringResource(R.string.dialog_import_title),
             helperText = "",
             onDismiss = { showImportDialog = false },
             onImport = onImportCircuit
@@ -493,9 +517,11 @@ fun SimulatorScreen(
             }
         ) {
             BatchResultsContent(
-                levelLabel = if (state.level.isCustom) "Niveau perso" else "Niveau ${state.level.index}",
+                levelLabel = if (state.level.isCustom) stringResource(R.string.sim_level_custom_full)
+                else stringResource(R.string.sim_level_number_format, state.level.index),
                 levelTitle = state.level.title,
                 batch = state.batchResult,
+                isProteinMode = state.level.mode == com.example.model.LevelMode.PROTEIN,
                 hasNextLevel = hasNextLevel,
                 onTraceCase = { tc ->
                     onDismissResults()
@@ -531,211 +557,3 @@ private fun CircularHeaderButton(
     }
 }
 
-/**
- * Video-matching Result Modal Bottom Sheet with tilted stamp badge (VALIDÉ / ÉCHEC),
- * crisp stats rows, optional strand breakdown, and off-white primary pill CTA.
- */
-@Composable
-private fun BatchResultsContent(
-    levelLabel: String,
-    levelTitle: String,
-    batch: BatchRunResult,
-    hasNextLevel: Boolean,
-    onTraceCase: (TestCaseResult) -> Unit,
-    onNextLevel: () -> Unit,
-    onClose: () -> Unit
-) {
-    var showDetails by remember { mutableStateOf(!batch.allPassed) }
-    val stampColor = if (batch.allPassed) StatusAccepted else StatusRejected
-    val stampBg = if (batch.allPassed) Color(0xFF1A362C) else Color(0xFF38222B)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 22.dp)
-            .navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // Header with tilted stamp badge (like 00:04 of the video!)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(levelLabel, style = MaterialTheme.typography.labelLarge, color = TextSecondary, fontSize = 12.sp)
-                Text(
-                    levelTitle,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .rotate(-8f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(stampBg)
-                    .border(2.dp, stampColor, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text = if (batch.allPassed) "VALIDÉ" else "ÉCHEC",
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.sp,
-                    color = stampColor,
-                    letterSpacing = 1.sp
-                )
-            }
-        }
-
-        // Clean hairline stats rows
-        Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(color = LabBorderSoft)
-            ResultStatRow("Tests", "${batch.passedCount}/${batch.totalCount}", if (batch.allPassed) StatusAccepted else TextPrimary)
-            HorizontalDivider(color = LabBorderSoft)
-            ResultStatRow("Pièces", batch.partCount.toString(), TextPrimary)
-            HorizontalDivider(color = LabBorderSoft)
-            ResultStatRow("Cycles", batch.averageSteps.toString(), TextPrimary)
-            HorizontalDivider(color = LabBorderSoft)
-        }
-
-        if (showDetails) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(170.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(batch.results, key = { it.testCase.id }) { item ->
-                    val accent = if (item.passed) StatusAccepted else StatusRejected
-                    val hidden = item.testCase.isHidden
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(LabSurfaceElevated)
-                            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                            .clickable(enabled = !hidden) { onTraceCase(item) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (item.passed) Icons.Outlined.CheckCircle else Icons.Outlined.Cancel,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        if (hidden) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Lock,
-                                    contentDescription = "Caché",
-                                    tint = TextMuted,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "••••",
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontSize = 12.sp,
-                                    color = TextMuted
-                                )
-                            }
-                        } else {
-                            DnaTapeRibbon(
-                                tape = item.testCase.input,
-                                beadSize = 18.dp,
-                                solid = true,
-                                dashedEmpty = true,
-                                emptyLabel = "vide",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        val rightLabel = when {
-                            hidden -> if (item.passed) "✓" else "✗"
-                            item.failureReasonFr != null -> "✗"
-                            item.testCase.expectedOutput != null -> "→ ${DnaSimulator.formatTape(item.simulation.finalTape)}"
-                            else -> "✓"
-                        }
-                        Text(
-                            rightLabel,
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = accent
-                        )
-                    }
-                }
-            }
-        }
-
-        // Primary off-white pill button
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .clip(CircleShape)
-                .background(PrimaryPillWhite)
-                .clickable {
-                    if (batch.allPassed && hasNextLevel) onNextLevel()
-                    else onClose()
-                }
-        ) {
-            Text(
-                text = if (batch.allPassed && hasNextLevel) "Suivant"
-                else if (batch.allPassed) "OK"
-                else "Corriger",
-                color = PrimaryPillText,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            TextButton(onClick = { showDetails = !showDetails }) {
-                Text(
-                    text = if (showDetails) "Masquer" else "Détail",
-                    color = TextSecondary,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            TextButton(onClick = onClose) {
-                Text("Fermer", color = TextPrimary, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ResultStatRow(label: String, value: String, valueColor: Color) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 11.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-        Text(
-            value,
-            fontFamily = JetBrainsMonoFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
-            color = valueColor
-        )
-    }
-}

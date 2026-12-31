@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -13,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,14 +28,17 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.engine.DnaSimulator
 import com.example.model.GridCell
 import com.example.model.GridPoint
 import com.example.model.LevelDefinition
 import com.example.model.TileType
 import com.example.ui.theme.BioCyan
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LabSurfaceElevated
 import com.example.ui.theme.StatusRejected
 import kotlin.math.roundToInt
@@ -195,19 +200,38 @@ fun DragOverlayGhost(
             .border(1.8.dp, accent, shape),
         contentAlignment = Alignment.Center
     ) {
-        GeometricTilePreview(
-            type = drag.cell.type,
-            mirrored = drag.cell.mirrored,
-            modifier = Modifier
-                .size(46.dp)
-                .graphicsLayer {
-                    rotationZ = when (drag.cell.type) {
-                        TileType.BELT -> drag.cell.direction.degrees
-                        TileType.BRANCH_CA, TileType.BRANCH_GT -> drag.cell.direction.degrees - 90f
-                        else -> 0f
+        val proteinEl = drag.cell.type.proteinElement
+        if (proteinEl != null) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                GeometricTilePreview(
+                    type = drag.cell.type,
+                    mirrored = drag.cell.mirrored,
+                    modifier = Modifier.size(30.dp)
+                )
+                Text(
+                    text = proteinEl.label,
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (proteinEl.isBond) 9.sp else 11.sp,
+                    color = proteinEl.primaryColor(),
+                    maxLines = 1
+                )
+            }
+        } else {
+            GeometricTilePreview(
+                type = drag.cell.type,
+                mirrored = drag.cell.mirrored,
+                modifier = Modifier
+                    .size(46.dp)
+                    .graphicsLayer {
+                        rotationZ = when (drag.cell.type) {
+                            TileType.BELT -> drag.cell.direction.degrees
+                            TileType.BRANCH_CA, TileType.BRANCH_GT -> drag.cell.direction.degrees - 90f
+                            else -> 0f
+                        }
                     }
-                }
-        )
+            )
+        }
         if (drag.willDeleteOnDrop) {
             Box(
                 contentAlignment = Alignment.Center,

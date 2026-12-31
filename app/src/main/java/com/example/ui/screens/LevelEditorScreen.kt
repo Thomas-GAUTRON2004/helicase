@@ -420,9 +420,9 @@ fun LevelEditorScreen(
                     NucleotideKeyboard(
                         onAppend = { base ->
                             if (editingOutputField && state.mode == LevelMode.TRANSFORM) {
-                                draftExpectedOutput = (draftExpectedOutput + base.code).take(16)
+                                draftExpectedOutput = (draftExpectedOutput + base.code).take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)
                             } else {
-                                draftInput = (draftInput + base.code).take(16)
+                                draftInput = (draftInput + base.code).take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)
                             }
                         },
                         onBackspace = {

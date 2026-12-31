@@ -2,6 +2,7 @@ package com.example.data
 
 import androidx.room.Dao
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
@@ -18,7 +19,10 @@ data class LevelProgressEntity(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "custom_levels")
+@Entity(
+    tableName = "custom_levels",
+    indices = [Index(value = ["updatedAt"])]
+)
 data class CustomLevelEntity(
     @PrimaryKey val id: String,
     val title: String,

@@ -7,14 +7,16 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [LevelProgressEntity::class, CustomLevelEntity::class],
-    version = 1,
-    exportSchema = false
+    version = 2,
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun levelProgressDao(): LevelProgressDao
     abstract fun customLevelDao(): CustomLevelDao
 
     companion object {
+        const val DB_NAME = "helicase_dna.db"
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -23,8 +25,11 @@ abstract class AppDatabase : RoomDatabase() {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "helicase_dna.db"
-                ).build().also { INSTANCE = it }
+                    DB_NAME
+                )
+                    .addMigrations(*DatabaseMigrations.ALL)
+                    .build()
+                    .also { INSTANCE = it }
             }
     }
 }

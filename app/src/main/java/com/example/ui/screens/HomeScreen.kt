@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FilterAlt
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,10 +39,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.CampaignPack
 import com.example.model.LevelDefinition
 import com.example.model.LevelMode
@@ -56,6 +59,7 @@ import com.example.ui.theme.LabSurface
 import com.example.ui.theme.LabSurfaceElevated
 import com.example.ui.theme.PrimaryPillText
 import com.example.ui.theme.PrimaryPillWhite
+import com.example.ui.theme.ProtMet
 import com.example.ui.theme.StatusAccepted
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -118,13 +122,13 @@ fun HomeScreen(
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Text(
-                            text = "Hélicase",
+                            text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.displayLarge,
                             color = TextPrimary,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "$totalSolved/${allLevels.size}",
+                            text = stringResource(R.string.home_counter_format, totalSolved, allLevels.size),
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
@@ -220,7 +224,7 @@ fun HomeScreen(
                                 .testTag("hero_play_button")
                         ) {
                             Text(
-                                text = "${nextUnsolved.index.toString().padStart(2, '0')} · ${nextUnsolved.title}",
+                                text = stringResource(R.string.home_level_button_format, nextUnsolved.index, nextUnsolved.title),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
                                 color = PrimaryPillText,
@@ -257,7 +261,13 @@ private fun CleanLevelTile(
     onClick: () -> Unit
 ) {
     val isTransform = level.mode == LevelMode.TRANSFORM
-    val accent = if (solved) StatusAccepted else if (isTransform) BioAmber else BioCyan
+    val isProtein = level.mode == LevelMode.PROTEIN
+    val accent = when {
+        solved -> StatusAccepted
+        isProtein -> ProtMet
+        isTransform -> BioAmber
+        else -> BioCyan
+    }
     val shape = RoundedCornerShape(20.dp)
 
     Column(
@@ -268,7 +278,7 @@ private fun CleanLevelTile(
             .background(LabSurface)
             .border(
                 width = 1.dp,
-                color = if (solved) StatusAccepted.copy(alpha = 0.45f) else LabBorder,
+                color = if (solved) StatusAccepted.copy(alpha = 0.45f) else if (isProtein) ProtMet.copy(alpha = 0.32f) else LabBorder,
                 shape = shape
             )
             .clickable { onClick() }
@@ -284,7 +294,7 @@ private fun CleanLevelTile(
             if (solved) {
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
-                    contentDescription = "Validé",
+                    contentDescription = stringResource(R.string.desc_validated),
                     tint = StatusAccepted,
                     modifier = Modifier.size(22.dp)
                 )
@@ -303,9 +313,13 @@ private fun CleanLevelTile(
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Icon(
-                    imageVector = if (isTransform) Icons.Default.SwapHoriz else Icons.Default.FilterAlt,
+                    imageVector = when {
+                        isProtein -> Icons.Default.Hub
+                        isTransform -> Icons.Default.SwapHoriz
+                        else -> Icons.Default.FilterAlt
+                    },
                     contentDescription = null,
-                    tint = TextMuted,
+                    tint = if (isProtein && !solved) ProtMet.copy(alpha = 0.85f) else TextMuted,
                     modifier = Modifier.size(15.dp)
                 )
                 Text(

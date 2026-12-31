@@ -7,6 +7,7 @@ import com.example.model.GridPoint
 import com.example.model.LevelDefinition
 import com.example.model.LevelMode
 import com.example.model.Nucleotide
+import com.example.model.ProteinElement
 import com.example.model.TestCase
 import com.example.model.TileType
 import org.json.JSONArray
@@ -21,6 +22,21 @@ import java.util.UUID
  */
 object ShareCodec {
 
+    /** Taille maximale brute acceptée pour un code d'import partagé (64 Kio). */
+    const val MAX_IMPORT_LENGTH = 64 * 1024
+
+    /** Taille maximale du JSON après décodage Base64 (64 Kio). */
+    const val MAX_DECODED_JSON_LENGTH = 64 * 1024
+
+    /** Nombre maximal de cellules importées (grille 15 × 15). */
+    const val MAX_IMPORTED_CELLS = 225
+
+    /** Nombre maximal de cas de test importés dans un niveau personnalisé. */
+    const val MAX_IMPORTED_TESTS = 100
+
+    /** Nombre maximal de jetons analysés dans un ancien lien Manufactoria. */
+    private const val MAX_LEGACY_TOKENS = MAX_IMPORTED_CELLS
+
     fun encodeBoardCompact(board: Map<GridPoint, GridCell>): String {
         if (board.isEmpty()) return ""
         return board.entries
@@ -33,13 +49,14 @@ object ShareCodec {
     }
 
     fun decodeBoardCompact(data: String): Map<GridPoint, GridCell> {
-        if (data.isBlank()) return emptyMap()
+        if (data.isBlank() || data.length > MAX_IMPORT_LENGTH) return emptyMap()
         val result = mutableMapOf<GridPoint, GridCell>()
-        data.split(";").forEach { token ->
+        for (token in data.split(";")) {
+            if (result.size >= MAX_IMPORTED_CELLS) break
             val parts = token.split(",")
             if (parts.size >= 4) {
-                val x = parts[0].toIntOrNull() ?: return@forEach
-                val y = parts[1].toIntOrNull() ?: return@forEach
+                val x = parts[0].toIntOrNull() ?: continue
+                val y = parts[1].toIntOrNull() ?: continue
                 val type = TileType.fromShortCode(parts[2])
                 val dir = Direction.fromIndex(parts[3].toIntOrNull() ?: 2)
                 val mirrored = parts.getOrNull(4) == "1"
@@ -51,32 +68,39 @@ object ShareCodec {
         return result
     }
 
-    fun encodeTestsJson(tests: List<TestCase>): String {
+    fun encodeTestsJson(tests: List<TestCase>, isProteinMode: Boolean = false): String {
         val arr = JSONArray()
         tests.forEach { tc ->
             val obj = JSONObject()
                 .put("input", Nucleotide.parseTape(tc.input))
                 .put("expectAccept", tc.expectAccept)
             if (tc.expectedOutput != null) {
-                obj.put("expectedOutput", Nucleotide.parseTape(tc.expectedOutput))
+                val out = if (isProteinMode) {
+                    ProteinElement.parseChain(tc.expectedOutput)
+                } else {
+                    Nucleotide.parseTape(tc.expectedOutput)
+                }
+                obj.put("expectedOutput", out)
             }
             arr.put(obj)
         }
         return arr.toString()
     }
 
-    fun decodeTestsJson(json: String): List<TestCase> {
-        if (json.isBlank()) return emptyList()
+    fun decodeTestsJson(json: String, isProteinMode: Boolean = false): List<TestCase> {
+        if (json.isBlank() || json.length > MAX_DECODED_JSON_LENGTH) return emptyList()
         return runCatching {
             val arr = JSONArray(json)
-            (0 until arr.length()).map { i ->
+            val count = arr.length().coerceAtMost(MAX_IMPORTED_TESTS)
+            (0 until count).map { i ->
                 val obj = arr.getJSONObject(i)
                 TestCase(
-                    id = "tc_${i}_${obj.optString("input")}",
-                    input = Nucleotide.parseTape(obj.optString("input", "")),
+                    id = "tc_${i}_${obj.optString("input").take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)}",
+                    input = Nucleotide.parseTape(obj.optString("input", "").take(DnaSimulator.MAX_CUSTOM_INPUT_LENGTH * 2)),
                     expectAccept = obj.optBoolean("expectAccept", true),
                     expectedOutput = if (obj.has("expectedOutput") && !obj.isNull("expectedOutput")) {
-                        Nucleotide.parseTape(obj.optString("expectedOutput", ""))
+                        val rawOut = obj.optString("expectedOutput", "").take(DnaSimulator.MAX_CUSTOM_INPUT_LENGTH * 2)
+                        if (isProteinMode) ProteinElement.parseChain(rawOut) else Nucleotide.parseTape(rawOut)
                     } else null
                 )
             }
@@ -98,7 +122,7 @@ object ShareCodec {
             .put("exit", JSONObject().put("x", level.exit.x).put("y", level.exit.y))
             .put("mode", level.mode.name)
             .put("allowedTools", JSONArray(level.allowedTools.map { it.shortCode }))
-            .put("tests", JSONArray(encodeTestsJson(level.tests)))
+            .put("tests", JSONArray(encodeTestsJson(level.tests, level.mode == LevelMode.PROTEIN)))
 
         if (board.isNotEmpty()) {
             val boardArr = JSONArray()
@@ -138,13 +162,27 @@ object ShareCodec {
     )
 
     fun importAny(rawInput: String): Result<ImportedPayload> = runCatching {
+        require(rawInput.length <= MAX_IMPORT_LENGTH) {
+            "Le code d'import est trop volumineux (max ${MAX_IMPORT_LENGTH / 1024} Ko)."
+        }
         val trimmed = rawInput.trim()
         require(trimmed.isNotEmpty()) { "Le code d'import est vide." }
 
         // 1) Compact MF1:<base64> code
         if (trimmed.startsWith("MF1:", ignoreCase = true)) {
             val payload = trimmed.substring(4).trim()
-            val decoded = Base64.decode(payload, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+            require(payload.isNotEmpty()) { "Le code MF1 est vide." }
+            require(payload.matches(Regex("^[A-Za-z0-9_-]+={0,2}$"))) {
+                "Le code MF1 est invalide (Base64 mal formé)."
+            }
+            val decoded = try {
+                Base64.decode(payload, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+            } catch (_: IllegalArgumentException) {
+                error("Le code MF1 est invalide (Base64 mal formé).")
+            }
+            require(decoded.size <= MAX_DECODED_JSON_LENGTH) {
+                "Le contenu décodé dépasse la taille maximale autorisée (${MAX_DECODED_JSON_LENGTH / 1024} Ko)."
+            }
             return@runCatching parseJsonPayload(String(decoded, Charsets.UTF_8))
         }
 
@@ -176,11 +214,17 @@ object ShareCodec {
     }
 
     private fun parseJsonPayload(jsonString: String): ImportedPayload {
+        require(jsonString.length <= MAX_DECODED_JSON_LENGTH) {
+            "Le JSON dépasse la taille maximale autorisée (${MAX_DECODED_JSON_LENGTH / 1024} Ko)."
+        }
         val root = JSONObject(jsonString)
         val board = mutableMapOf<GridPoint, GridCell>()
 
         val gridArr = root.optJSONArray("grid") ?: root.optJSONArray("cells")
         if (gridArr != null) {
+            require(gridArr.length() <= MAX_IMPORTED_CELLS) {
+                "Trop de cellules dans la grille (max $MAX_IMPORTED_CELLS)."
+            }
             for (i in 0 until gridArr.length()) {
                 val item = gridArr.getJSONObject(i)
                 val x = item.getInt("x")
@@ -225,7 +269,10 @@ object ShareCodec {
 
         val testsArr = root.optJSONArray("tests")
         val tests = if (testsArr != null) {
-            decodeTestsJson(testsArr.toString())
+            require(testsArr.length() <= MAX_IMPORTED_TESTS) {
+                "Trop de cas de test importés (max $MAX_IMPORTED_TESTS)."
+            }
+            decodeTestsJson(testsArr.toString(), isProteinMode = mode == LevelMode.PROTEIN)
         } else {
             listOf(TestCase(id = "tc_0", input = "CA", expectAccept = true))
         }
@@ -254,10 +301,11 @@ object ShareCodec {
      */
     private fun parseLegacyManufactoriaCode(raw: String): Map<GridPoint, GridCell> {
         val board = mutableMapOf<GridPoint, GridCell>()
-        val tokenRegex = Regex("([a-zA-Z])(\\d+)f(\\d+)")
-        tokenRegex.findAll(raw).forEach { match ->
+        val tokenRegex = Regex("([a-zA-Z])(\\d{1,6})f(\\d{1,2})")
+        for (match in tokenRegex.findAll(raw)) {
+            if (board.size >= MAX_LEGACY_TOKENS) break
             val kind = match.groupValues[1].first().lowercaseChar()
-            val pos = match.groupValues[2].toIntOrNull() ?: return@forEach
+            val pos = match.groupValues[2].toIntOrNull() ?: continue
             val facing = match.groupValues[3].toIntOrNull() ?: 0
             val x = pos / 100
             val y = pos % 100
