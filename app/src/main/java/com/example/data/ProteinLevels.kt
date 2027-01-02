@@ -293,7 +293,7 @@ object ProteinLevels {
             title = "Initiation ATG",
             subtitle = "ATG → M + C→P, T→F",
             description = "Dès ATG : M puis C→P, T→F (rejet sans ATG).",
-            width = 11, height = 11, entry = GridPoint(5, 0), exit = GridPoint(5, 10),
+            width = 29, height = 20, entry = GridPoint(14, 0), exit = GridPoint(14, 19),
             mode = LevelMode.PROTEIN,
             allowedTools = tools(
                 TileType.BRANCH_CA, TileType.BRANCH_GT,
@@ -319,7 +319,7 @@ object ProteinLevels {
             title = "Code Ribosome",
             subtitle = "6 acides aminés",
             description = "ATG→M, C→P, G→L, AA→K, TT→F, TG→W.",
-            width = 11, height = 11, entry = GridPoint(5, 0), exit = GridPoint(5, 10),
+            width = 29, height = 20, entry = GridPoint(14, 0), exit = GridPoint(14, 19),
             mode = LevelMode.PROTEIN,
             allowedTools = tools(
                 TileType.BRANCH_CA, TileType.BRANCH_GT,
@@ -379,7 +379,7 @@ object ProteinLevels {
             title = "Domaine Replié",
             subtitle = "Pont S–S & GG→W",
             description = "C→P, A→K, T→F, G→S-S+H, mais GG→W.",
-            width = 11, height = 11, entry = GridPoint(5, 0), exit = GridPoint(5, 10),
+            width = 33, height = 26, entry = GridPoint(16, 0), exit = GridPoint(16, 25),
             mode = LevelMode.PROTEIN,
             allowedTools = tools(
                 TileType.BRANCH_CA, TileType.BRANCH_GT,
@@ -403,7 +403,7 @@ object ProteinLevels {
             title = "Protéine Complexe",
             subtitle = "ATG · S–S · Stop TA",
             description = "ATG→M, puis C→P, A→K, GG→S-S, G→L, TA→S+Stop, T→F.",
-            width = 13, height = 13, entry = GridPoint(6, 0), exit = GridPoint(6, 12),
+            width = 41, height = 39, entry = GridPoint(20, 0), exit = GridPoint(20, 38),
             mode = LevelMode.PROTEIN,
             allowedTools = tools(
                 TileType.BRANCH_CA, TileType.BRANCH_GT,

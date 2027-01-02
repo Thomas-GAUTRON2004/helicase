@@ -39,6 +39,15 @@ val BioAmber = Color(0xFFFACC15)    // T — Crisp Amber Yellow
 val BioAmberDark = Color(0xFF383114)
 val BioAmberGlow = Color(0xFFFDE047)
 
+// Marker tokens (used only on 4-base DNA transform puzzles so EOF/delimiters remain decidable)
+val BioViolet = Color(0xFFA78BFA)   // X — Marqueur X
+val BioVioletDark = Color(0xFF28203E)
+val BioVioletGlow = Color(0xFFC4B5FD)
+
+val BioMagenta = Color(0xFFF472B6)  // U — Marqueur U
+val BioMagentaDark = Color(0xFF3B1D31)
+val BioMagentaGlow = Color(0xFFF9A8D4)
+
 val TextPrimary = Color(0xFFF2F4F7)
 val TextSecondary = Color(0xFF9AA3B0)
 val TextMuted = Color(0xFF8A93A3)          // relevé pour un contraste >= 4.5:1

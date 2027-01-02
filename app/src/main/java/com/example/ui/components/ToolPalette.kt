@@ -94,10 +94,13 @@ fun ToolPaletteBar(
         TileType.BELT,
         TileType.BRANCH_CA,
         TileType.BRANCH_GT,
+        TileType.BRANCH_XU,
         TileType.WRITER_C,
         TileType.WRITER_A,
         TileType.WRITER_G,
         TileType.WRITER_T,
+        TileType.WRITER_X,
+        TileType.WRITER_U,
         TileType.WRITER_M,
         TileType.WRITER_L,
         TileType.WRITER_S,
@@ -244,9 +247,9 @@ fun ToolPaletteBar(
                                 .size(44.dp)
                                 .graphicsLayer {
                                     if (isSelected) {
-                                        rotationZ = when (tool) {
-                                            TileType.BELT -> currentDirection.degrees
-                                            TileType.BRANCH_CA, TileType.BRANCH_GT -> currentDirection.degrees - 90f
+                                        rotationZ = when {
+                                            tool == TileType.BELT -> currentDirection.degrees
+                                            tool.isBranch -> currentDirection.degrees - 90f
                                             else -> 0f
                                         }
                                     }
@@ -315,7 +318,7 @@ fun NucleotideKeyboard(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Nucleotide.entries.forEach { base ->
+        Nucleotide.dnaBases.forEach { base ->
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier

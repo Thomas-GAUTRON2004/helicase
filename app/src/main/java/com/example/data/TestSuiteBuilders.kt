@@ -19,7 +19,9 @@ internal object LevelPackTools {
         TileType.BRANCH_CA, TileType.WRITER_C, TileType.WRITER_A
     )
 
-    val allTools = TileType.entries.toSet()
+    val allTools = TileType.dnaTools
+
+    val markerTools = TileType.markerTools
 
     fun toBinCA(value: Int): String {
         if (value <= 0) return "A"

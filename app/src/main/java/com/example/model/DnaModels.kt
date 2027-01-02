@@ -7,18 +7,29 @@ package com.example.model
  * G (Guanine)  = Classic Green (g)
  * T (Thymine)  = Classic Yellow (y)
  */
-enum class Nucleotide(val code: Char, val classicCode: Char, val labelFr: String) {
+enum class Nucleotide(
+    val code: Char,
+    val classicCode: Char,
+    val labelFr: String,
+    val isMarker: Boolean = false
+) {
     C('C', 'b', "Cytosine"),
     A('A', 'r', "Adénine"),
     G('G', 'g', "Guanine"),
-    T('T', 'y', "Thymine");
+    T('T', 'y', "Thymine"),
+    X('X', 'x', "Marqueur X", isMarker = true),
+    U('U', 'u', "Marqueur U", isMarker = true);
 
     companion object {
+        val dnaBases: List<Nucleotide> by lazy { entries.filterNot { it.isMarker } }
+
         fun fromChar(ch: Char): Nucleotide? = when (ch.uppercaseChar()) {
             'C', 'B' -> C
             'A', 'R' -> A
             'G' -> G
             'T', 'Y' -> T
+            'X' -> X
+            'U' -> U
             else -> null
         }
 
@@ -98,17 +109,21 @@ enum class TileType(
     val shortCode: String,
     val labelFr: String,
     val supportsMirror: Boolean = false,
-    val proteinElement: ProteinElement? = null
+    val proteinElement: ProteinElement? = null,
+    val isMarkerTool: Boolean = false
 ) {
     EMPTY(".", "Effacer"),
     BELT("=", "Convoyeur"),
     BRIDGE("+", "Pont"),
     BRANCH_CA("Q", "Capteur C/A", supportsMirror = true),
     BRANCH_GT("K", "Capteur G/T", supportsMirror = true),
+    BRANCH_XU("V", "Capteur X/U", supportsMirror = true, isMarkerTool = true),
     WRITER_C("C", "Base C"),
     WRITER_A("A", "Base A"),
     WRITER_G("G", "Base G"),
     WRITER_T("T", "Base T"),
+    WRITER_X("X", "Marq. X", isMarkerTool = true),
+    WRITER_U("U", "Marq. U", isMarkerTool = true),
     WRITER_M("M", "Met (M)", proteinElement = ProteinElement.M),
     WRITER_L("L", "Leu (L)", proteinElement = ProteinElement.L),
     WRITER_S("S", "Ser (S)", proteinElement = ProteinElement.S),
@@ -120,11 +135,15 @@ enum class TileType(
     WRITER_Z("Z", "Pont S-S", proteinElement = ProteinElement.Z);
 
     val isRotatable: Boolean get() = this != EMPTY && this != BRIDGE
+    val isBranch: Boolean get() = this == BRANCH_CA || this == BRANCH_GT || this == BRANCH_XU
     val isProteinWriter: Boolean get() = proteinElement != null
-    val isWriter: Boolean get() = this == WRITER_C || this == WRITER_A || this == WRITER_G || this == WRITER_T || isProteinWriter
+    val isWriter: Boolean
+        get() = this == WRITER_C || this == WRITER_A || this == WRITER_G || this == WRITER_T ||
+            this == WRITER_X || this == WRITER_U || isProteinWriter
 
     companion object {
-        val dnaTools: Set<TileType> by lazy { entries.filterNot { it.isProteinWriter }.toSet() }
+        val dnaTools: Set<TileType> by lazy { entries.filterNot { it.isProteinWriter || it.isMarkerTool }.toSet() }
+        val markerTools: Set<TileType> by lazy { entries.filterNot { it.isProteinWriter }.toSet() }
         val proteinWriterTools: Set<TileType> by lazy { entries.filter { it.isProteinWriter }.toSet() }
 
         fun fromShortCode(code: String): TileType =

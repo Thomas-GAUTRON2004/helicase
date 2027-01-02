@@ -14,6 +14,8 @@ import com.example.ui.theme.BioAmber
 import com.example.ui.theme.BioCoral
 import com.example.ui.theme.BioCyan
 import com.example.ui.theme.BioEmerald
+import com.example.ui.theme.BioMagenta
+import com.example.ui.theme.BioViolet
 import com.example.ui.theme.BoardSubstrate
 import com.example.ui.theme.StatusRejected
 import com.example.ui.theme.TrackDotDark
@@ -43,9 +45,12 @@ fun GeometricTilePreview(
                 drawCircle(TrackDotDark, u * 0.045f, c)
                 drawCircle(TrackDotDark, u * 0.045f, Offset(c.x + u * 0.18f, c.y))
             }
-            type == TileType.BRANCH_CA || type == TileType.BRANCH_GT -> {
-                val c1 = if (type == TileType.BRANCH_CA) BioCyan else BioEmerald
-                val c2 = if (type == TileType.BRANCH_CA) BioCoral else BioAmber
+            type.isBranch -> {
+                val (c1, c2) = when (type) {
+                    TileType.BRANCH_CA -> BioCyan to BioCoral
+                    TileType.BRANCH_GT -> BioEmerald to BioAmber
+                    else -> BioViolet to BioMagenta
+                }
                 // Facing SOUTH: turnLeft (C/G) is screen right (+X), turnRight (A/T) is screen left (-X)
                 val leftColor = if (mirrored) c1 else c2
                 val rightColor = if (mirrored) c2 else c1
@@ -87,12 +92,15 @@ fun GeometricTilePreview(
                 }
             }
             type == TileType.WRITER_C || type == TileType.WRITER_A ||
-                type == TileType.WRITER_G || type == TileType.WRITER_T -> {
+                type == TileType.WRITER_G || type == TileType.WRITER_T ||
+                type == TileType.WRITER_X || type == TileType.WRITER_U -> {
                 val accent = when (type) {
                     TileType.WRITER_C -> BioCyan
                     TileType.WRITER_A -> BioCoral
                     TileType.WRITER_G -> BioEmerald
-                    else -> BioAmber
+                    TileType.WRITER_T -> BioAmber
+                    TileType.WRITER_X -> BioViolet
+                    else -> BioMagenta
                 }
                 drawCircle(BoardSubstrate, u * 0.28f, c)
                 drawCircle(accent, u * 0.28f, c, style = Stroke(width = u * 0.08f))

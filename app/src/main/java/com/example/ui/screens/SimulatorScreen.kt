@@ -466,7 +466,8 @@ fun SimulatorScreen(
 
     if (showToolsSheet) {
         val currentRevealed = revealedHintsByLevel[state.level.id] ?: 0
-        val maxHints = state.level.resolvedHints.size
+        val maxHints = state.level.resolvedHints.size +
+            (if (com.example.data.LevelSolutions.hasSolution(state.level.id)) 1 else 0)
         QuickToolsSheet(
             level = state.level,
             revealedHintsCount = currentRevealed,

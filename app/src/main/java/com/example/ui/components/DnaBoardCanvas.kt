@@ -68,6 +68,8 @@ import com.example.ui.theme.BioAmber
 import com.example.ui.theme.BioCoral
 import com.example.ui.theme.BioCyan
 import com.example.ui.theme.BioEmerald
+import com.example.ui.theme.BioMagenta
+import com.example.ui.theme.BioViolet
 import com.example.ui.theme.BoardGridDot
 import com.example.ui.theme.BoardSubstrate
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -114,6 +116,8 @@ fun DnaBoardCanvas(
     onBoardDragEnd: () -> Unit = {},
     onCellTap: (GridPoint) -> Unit,
     onBeltDrag: (from: GridPoint?, to: GridPoint, direction: Direction) -> Unit,
+    interactive: Boolean = true,
+    canvasTestTag: String = "dna_board_canvas",
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
@@ -168,20 +172,23 @@ fun DnaBoardCanvas(
                 }
                 .clip(slabShape)
                 .background(BoardSubstrate)
-                .testTag("dna_board_canvas")
+                .testTag(canvasTestTag)
                 .semantics {
                     contentDescription = boardDescription
                 }
-                .pointerInput(level.id, level.width, level.height, isEditingPorts) {
-                    detectTapGestures { offset ->
-                        val cellW = size.width / level.width.toFloat()
-                        val cellH = size.height / level.height.toFloat()
-                        val gx = (offset.x / cellW).toInt().coerceIn(0, level.width - 1)
-                        val gy = (offset.y / cellH).toInt().coerceIn(0, level.height - 1)
-                        curOnCellTap(GridPoint(gx, gy))
-                    }
-                }
-                .pointerInput(level.id, level.width, level.height, isEditingPorts) {
+                .then(
+                    if (interactive) {
+                        Modifier
+                            .pointerInput(level.id, level.width, level.height, isEditingPorts) {
+                                detectTapGestures { offset ->
+                                    val cellW = size.width / level.width.toFloat()
+                                    val cellH = size.height / level.height.toFloat()
+                                    val gx = (offset.x / cellW).toInt().coerceIn(0, level.width - 1)
+                                    val gy = (offset.y / cellH).toInt().coerceIn(0, level.height - 1)
+                                    curOnCellTap(GridPoint(gx, gy))
+                                }
+                            }
+                            .pointerInput(level.id, level.width, level.height, isEditingPorts) {
                     if (!isEditingPorts) {
                         val touchSlop = viewConfiguration.touchSlop
                         val longPressMs = 220L
@@ -324,7 +331,11 @@ fun DnaBoardCanvas(
                             }
                         }
                     }
-                }
+                    }
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
             val cellW = size.width / level.width.toFloat()
             val cellH = size.height / level.height.toFloat()
@@ -427,9 +438,12 @@ fun DnaBoardCanvas(
                         }
                     }
 
-                    TileType.BRANCH_CA, TileType.BRANCH_GT -> {
-                        val firstColor = if (cell.type == TileType.BRANCH_CA) BioCyan else BioEmerald
-                        val secondColor = if (cell.type == TileType.BRANCH_CA) BioCoral else BioAmber
+                    TileType.BRANCH_CA, TileType.BRANCH_GT, TileType.BRANCH_XU -> {
+                        val (firstColor, secondColor) = when (cell.type) {
+                            TileType.BRANCH_CA -> BioCyan to BioCoral
+                            TileType.BRANCH_GT -> BioEmerald to BioAmber
+                            else -> BioViolet to BioMagenta
+                        }
                         val firstDir = DnaSimulator.branchFirstDirection(cell)
                         val secondDir = DnaSimulator.branchSecondDirection(cell)
                         val defaultDir = cell.direction
@@ -453,7 +467,8 @@ fun DnaBoardCanvas(
                         drawLine(secondColor, center, secondEdge, strokeWidth = trackW, cap = StrokeCap.Round)
                     }
 
-                    TileType.WRITER_C, TileType.WRITER_A, TileType.WRITER_G, TileType.WRITER_T -> {
+                    TileType.WRITER_C, TileType.WRITER_A, TileType.WRITER_G, TileType.WRITER_T,
+                    TileType.WRITER_X, TileType.WRITER_U -> {
                         val outColor = trackVisuals.outgoingColor(pt)
                         // Incoming connector stubs reaching cleanly from cell border to center (no gap!)
                         findIncomingDirectionsFlat(pt, level, board).forEach { srcDir ->
@@ -495,7 +510,7 @@ fun DnaBoardCanvas(
                 val center = Offset((pt.x + 0.5f) * cellW, (pt.y + 0.5f) * cellH)
 
                 when {
-                    cell.type == TileType.BRANCH_CA || cell.type == TileType.BRANCH_GT -> {
+                    cell.type.isBranch -> {
                         val isActive = activeStep != null && activeStep.x == pt.x && activeStep.y == pt.y
                         val defaultDir = cell.direction
 
@@ -558,12 +573,15 @@ fun DnaBoardCanvas(
                     }
 
                     cell.type == TileType.WRITER_C || cell.type == TileType.WRITER_A ||
-                        cell.type == TileType.WRITER_G || cell.type == TileType.WRITER_T -> {
+                        cell.type == TileType.WRITER_G || cell.type == TileType.WRITER_T ||
+                        cell.type == TileType.WRITER_X || cell.type == TileType.WRITER_U -> {
                         val (label, accent) = when (cell.type) {
                             TileType.WRITER_C -> "+C" to BioCyan
                             TileType.WRITER_A -> "+A" to BioCoral
                             TileType.WRITER_G -> "+G" to BioEmerald
-                            else -> "+T" to BioAmber
+                            TileType.WRITER_T -> "+T" to BioAmber
+                            TileType.WRITER_X -> "+X" to BioViolet
+                            else -> "+U" to BioMagenta
                         }
                         val discR = unit * 0.31f
                         drawCircle(color = BoardSubstrate, radius = discR, center = center)

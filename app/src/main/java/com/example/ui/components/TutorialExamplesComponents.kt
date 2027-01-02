@@ -573,9 +573,11 @@ fun QuickToolsSheet(
     onDismiss: () -> Unit
 ) {
     val hints = remember(level.id, level.hint, level.hints) { level.resolvedHints }
+    val solutionBoard = remember(level.id) { com.example.data.LevelSolutions.forLevel(level.id) }
+    val totalHints = hints.size + (if (solutionBoard != null) 1 else 0)
     var localRevealed by remember(level.id) { mutableIntStateOf(0) }
     val effectiveRevealed = (if (onRevealNextHint != null) revealedHintsCount else localRevealed)
-        .coerceIn(0, hints.size)
+        .coerceIn(0, totalHints)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -609,19 +611,21 @@ fun QuickToolsSheet(
             )
 
             val visualHints = remember(level.id) { VisualHints.forLevel(level.id) }
-            if (hints.isNotEmpty()) {
+            if (totalHints > 0) {
                 ProgressiveHintsCard(
+                    level = level,
                     hints = hints,
                     visualHints = visualHints,
+                    solutionBoard = solutionBoard,
                     revealedCount = effectiveRevealed,
                     onRevealNext = {
                         if (onRevealNextHint != null) onRevealNextHint()
-                        else localRevealed = (localRevealed + 1).coerceAtMost(hints.size)
+                        else localRevealed = (localRevealed + 1).coerceAtMost(totalHints)
                     }
                 )
             }
 
-            if (TileType.BRANCH_CA in level.allowedTools || TileType.BRANCH_GT in level.allowedTools) {
+            if (TileType.BRANCH_CA in level.allowedTools || TileType.BRANCH_GT in level.allowedTools || TileType.BRANCH_XU in level.allowedTools) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -642,6 +646,13 @@ fun QuickToolsSheet(
                             type = TileType.BRANCH_GT,
                             left = com.example.model.Nucleotide.T,
                             right = com.example.model.Nucleotide.G
+                        )
+                    }
+                    if (TileType.BRANCH_XU in level.allowedTools) {
+                        VisualValveKeyRow(
+                            type = TileType.BRANCH_XU,
+                            left = com.example.model.Nucleotide.U,
+                            right = com.example.model.Nucleotide.X
                         )
                     }
                 }
@@ -687,12 +698,15 @@ fun QuickToolsSheet(
 
 @Composable
 private fun ProgressiveHintsCard(
+    level: LevelDefinition,
     hints: List<String>,
     visualHints: List<VisualHintDiagram>,
+    solutionBoard: Map<com.example.model.GridPoint, com.example.model.GridCell>?,
     revealedCount: Int,
     onRevealNext: () -> Unit
 ) {
-    val allRevealed = revealedCount >= hints.size
+    val totalHints = hints.size + (if (solutionBoard != null) 1 else 0)
+    val allRevealed = revealedCount >= totalHints
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -725,7 +739,7 @@ private fun ProgressiveHintsCard(
                 )
             }
             Text(
-                text = stringResource(R.string.tools_hints_counter, revealedCount, hints.size),
+                text = stringResource(R.string.tools_hints_counter, revealedCount, totalHints),
                 fontFamily = JetBrainsMonoFontFamily,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -787,6 +801,61 @@ private fun ProgressiveHintsCard(
             }
         }
 
+        if (solutionBoard != null) {
+            val solutionIndex = hints.size + 1
+            AnimatedVisibility(visible = revealedCount >= solutionIndex) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LabSurface)
+                        .border(1.dp, LabBorderSoft, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 9.dp)
+                        .testTag("revealed_hint_$solutionIndex"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(BioAmber.copy(alpha = 0.16f))
+                                .border(1.dp, BioAmber.copy(alpha = 0.45f), CircleShape)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.tools_hint_number, solutionIndex),
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BioAmber
+                            )
+                        }
+                        Text(
+                            text = stringResource(
+                                R.string.tools_hint_solution_title,
+                                solutionIndex,
+                                com.example.engine.DnaSimulator.countPlacedParts(solutionBoard, level.entry, level.exit)
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = BioAmber,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    SolutionHintSnapshotCard(
+                        level = level,
+                        solutionBoard = solutionBoard,
+                        hintIndex = solutionIndex
+                    )
+                }
+            }
+        }
+
         if (!allRevealed) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -804,7 +873,7 @@ private fun ProgressiveHintsCard(
                     text = stringResource(
                         R.string.tools_reveal_next_hint,
                         revealedCount + 1,
-                        hints.size
+                        totalHints
                     ),
                     fontFamily = JetBrainsMonoFontFamily,
                     fontSize = 12.sp,

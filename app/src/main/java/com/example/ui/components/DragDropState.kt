@@ -224,9 +224,9 @@ fun DragOverlayGhost(
                 modifier = Modifier
                     .size(46.dp)
                     .graphicsLayer {
-                        rotationZ = when (drag.cell.type) {
-                            TileType.BELT -> drag.cell.direction.degrees
-                            TileType.BRANCH_CA, TileType.BRANCH_GT -> drag.cell.direction.degrees - 90f
+                        rotationZ = when {
+                            drag.cell.type == TileType.BELT -> drag.cell.direction.degrees
+                            drag.cell.type.isBranch -> drag.cell.direction.degrees - 90f
                             else -> 0f
                         }
                     }

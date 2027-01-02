@@ -20,7 +20,7 @@ import com.example.model.TileType
  * Deterministic Manufactoria-compatible Turing-machine simulator themed around DNA strands.
  */
 object DnaSimulator {
-    private const val MAX_STEPS = 1000
+    private const val MAX_STEPS = 25000
     private const val MAX_TAPE_LENGTH = 64
 
     /**
@@ -54,8 +54,7 @@ object DnaSimulator {
         }
 
     fun isAutoOrientableNode(type: TileType): Boolean =
-        type == TileType.BRANCH_CA ||
-            type == TileType.BRANCH_GT ||
+        type.isBranch ||
             type.isWriter
 
     fun incomingFlowDirections(
@@ -87,7 +86,7 @@ object DnaSimulator {
             }
             val nc = board[neighbor] ?: continue
             when (nc.type) {
-                TileType.BRANCH_CA, TileType.BRANCH_GT -> {
+                TileType.BRANCH_CA, TileType.BRANCH_GT, TileType.BRANCH_XU -> {
                     if (nc.direction == travelDir ||
                         branchFirstDirection(nc) == travelDir ||
                         branchSecondDirection(nc) == travelDir
@@ -120,8 +119,7 @@ object DnaSimulator {
             }
             val nc = board[neighbor] ?: continue
             when {
-                nc.type == TileType.BELT || nc.type.isWriter ||
-                    nc.type == TileType.BRANCH_CA || nc.type == TileType.BRANCH_GT -> {
+                nc.type == TileType.BELT || nc.type.isWriter || nc.type.isBranch -> {
                     if (nc.direction == dir) result.add(dir)
                 }
                 nc.type == TileType.BRIDGE -> {
@@ -322,6 +320,30 @@ object DnaSimulator {
                     }
                 }
 
+                TileType.BRANCH_XU -> {
+                    val head = tape.firstOrNull()?.let { Nucleotide.fromChar(it) }
+                    when (head) {
+                        Nucleotide.X -> {
+                            tape = tape.drop(1)
+                            nextDir = branchFirstDirection(cell)
+                            eventType = StepEventType.BRANCH_MATCH_FIRST
+                            affectedBase = Nucleotide.X
+                        }
+
+                        Nucleotide.U -> {
+                            tape = tape.drop(1)
+                            nextDir = branchSecondDirection(cell)
+                            eventType = StepEventType.BRANCH_MATCH_SECOND
+                            affectedBase = Nucleotide.U
+                        }
+
+                        else -> {
+                            nextDir = cell.direction
+                            eventType = StepEventType.BRANCH_DEFAULT
+                        }
+                    }
+                }
+
                 TileType.WRITER_C -> {
                     if (tape.length < MAX_TAPE_LENGTH) tape += 'C'
                     nextDir = cell.direction
@@ -348,6 +370,20 @@ object DnaSimulator {
                     nextDir = cell.direction
                     eventType = StepEventType.WRITE_BASE
                     affectedBase = Nucleotide.T
+                }
+
+                TileType.WRITER_X -> {
+                    if (tape.length < MAX_TAPE_LENGTH) tape += 'X'
+                    nextDir = cell.direction
+                    eventType = StepEventType.WRITE_BASE
+                    affectedBase = Nucleotide.X
+                }
+
+                TileType.WRITER_U -> {
+                    if (tape.length < MAX_TAPE_LENGTH) tape += 'U'
+                    nextDir = cell.direction
+                    eventType = StepEventType.WRITE_BASE
+                    affectedBase = Nucleotide.U
                 }
 
                 TileType.WRITER_M, TileType.WRITER_L, TileType.WRITER_S,

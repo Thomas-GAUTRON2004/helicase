@@ -1,0 +1,218 @@
+package com.example.data
+
+import com.example.model.Direction.*
+import com.example.model.GridCell
+import com.example.model.GridPoint
+
+internal object SolutionsRosalind {
+
+    val byLevelId: Map<String, Map<GridPoint, GridCell>> = mapOf(
+        "rs_04_purines" to sol {
+            b(4, 1, SOUTH)
+            b(3, 2, EAST); b(4, 2, SOUTH)
+            b(3, 3, NORTH); vca(4, 3, SOUTH, false)
+            b(2, 4, SOUTH); br(3, 4); b(4, 4, WEST)
+            b(2, 5, SOUTH); b(3, 5, NORTH)
+            b(2, 6, SOUTH); b(3, 6, NORTH)
+            b(2, 7, EAST); vgt(3, 7, EAST, false); b(4, 7, SOUTH)
+        },
+
+        "rs_05_pyrim" to sol {
+            b(1, 1, EAST); b(2, 1, EAST); b(3, 1, SOUTH); b(4, 1, WEST)
+            b(1, 2, NORTH); vca(3, 2, SOUTH, false); b(4, 2, NORTH)
+            b(1, 3, NORTH); b(3, 3, EAST); b(4, 3, SOUTH)
+            b(1, 4, NORTH); b(2, 4, WEST); b(3, 4, WEST); vgt(4, 4, SOUTH, false)
+            b(4, 5, SOUTH)
+            b(4, 6, SOUTH)
+            b(4, 7, SOUTH)
+        },
+
+        "rs_06_gc_even" to sol {
+            b(4, 1, EAST); b(5, 1, EAST); b(6, 1, EAST); b(7, 1, EAST); b(8, 1, SOUTH)
+            b(5, 2, SOUTH); b(6, 2, WEST); b(8, 2, SOUTH)
+            b(4, 3, EAST); br(5, 3); vgt(6, 3, EAST, true); b(8, 3, SOUTH)
+            b(3, 4, SOUTH); vca(4, 4, NORTH, true); br(5, 4); b(6, 4, SOUTH); b(7, 4, WEST); b(8, 4, WEST)
+            b(3, 5, EAST); b(4, 5, NORTH); b(5, 5, WEST); vca(6, 5, SOUTH, true); b(7, 5, NORTH)
+            b(4, 6, NORTH); b(5, 6, SOUTH); b(6, 6, WEST); b(7, 6, NORTH)
+            b(4, 7, NORTH); vgt(5, 7, SOUTH, true); b(6, 7, EAST); b(7, 7, NORTH)
+            b(5, 8, WEST)
+        },
+
+        "rs_07_atg" to sol {
+            b(2, 1, SOUTH); b(3, 1, WEST); b(4, 1, WEST); b(5, 1, WEST); vgt(6, 1, NORTH, false); b(7, 1, SOUTH)
+            b(2, 2, SOUTH); b(4, 2, NORTH); b(5, 2, NORTH); br(6, 2); b(7, 2, WEST)
+            b(0, 3, EAST); b(1, 3, EAST); b(2, 3, EAST); b(3, 3, EAST); vca(4, 3, EAST, false); b(5, 3, EAST); b(6, 3, NORTH); b(7, 3, NORTH)
+            b(0, 4, NORTH); b(1, 4, NORTH); b(3, 4, NORTH); b(4, 4, SOUTH); b(7, 4, NORTH)
+            vgt(0, 5, WEST, true); br(1, 5); b(2, 5, WEST); vca(3, 5, WEST, true); b(4, 5, WEST); b(7, 5, NORTH)
+            b(0, 6, SOUTH); b(1, 6, NORTH); b(3, 6, EAST); b(4, 6, NORTH); b(7, 6, NORTH)
+            b(0, 7, EAST); vca(1, 7, EAST, false); b(2, 7, SOUTH); b(3, 7, EAST); br(4, 7); b(5, 7, EAST); b(6, 7, EAST); b(7, 7, NORTH)
+            b(1, 8, EAST); br(2, 8); br(3, 8); b(4, 8, NORTH)
+            b(2, 9, EAST); vgt(3, 9, EAST, true)
+            b(3, 10, EAST); b(4, 10, EAST)
+        },
+
+        "rs_08_cpg" to sol {
+            b(2, 1, SOUTH); b(3, 1, WEST); b(4, 1, WEST); vgt(5, 1, NORTH, false); b(6, 1, SOUTH)
+            b(2, 2, SOUTH); b(4, 2, EAST); b(5, 2, NORTH); b(6, 2, SOUTH)
+            b(2, 3, SOUTH); b(3, 3, WEST); vca(4, 3, NORTH, true); b(5, 3, EAST); br(6, 3); b(7, 3, EAST); b(8, 3, SOUTH)
+            b(2, 4, EAST); b(3, 4, EAST); b(4, 4, NORTH); b(5, 4, WEST); b(6, 4, WEST); b(7, 4, WEST); b(8, 4, SOUTH)
+            b(4, 5, EAST); vgt(5, 5, EAST, true); b(7, 5, NORTH); b(8, 5, SOUTH)
+            b(4, 6, NORTH); br(5, 6); b(6, 6, WEST); vca(7, 6, WEST, false); b(8, 6, WEST)
+            b(5, 7, SOUTH); b(7, 7, EAST); b(8, 7, NORTH)
+            b(5, 8, WEST)
+        },
+
+        // rs_01_rna (13x13, 85 parts)
+        "rs_01_rna" to sol {
+            b(10, 0, SOUTH); b(11, 0, WEST)
+            b(6, 1, SOUTH); b(7, 1, EAST); b(8, 1, EAST); b(9, 1, SOUTH); b(10, 1, SOUTH); wa(11, 1, NORTH)
+            b(5, 2, SOUTH); b(6, 2, WEST); b(7, 2, NORTH); b(8, 2, EAST); br(9, 2); br(10, 2); b(11, 2, NORTH)
+            wx(5, 3, SOUTH); b(6, 3, SOUTH); vca(7, 3, NORTH, false); b(8, 3, NORTH); b(9, 3, SOUTH); b(10, 3, SOUTH)
+            b(3, 4, SOUTH); b(4, 4, WEST); b(5, 4, WEST); b(6, 4, SOUTH); b(7, 4, NORTH); b(9, 4, EAST); br(10, 4); b(11, 4, EAST); b(12, 4, SOUTH)
+            b(2, 5, SOUTH); br(3, 5); b(4, 5, WEST); b(5, 5, WEST); b(6, 5, WEST); b(7, 5, NORTH); b(8, 5, EAST); wg(9, 5, EAST); b(10, 5, SOUTH); b(12, 5, SOUTH)
+            b(2, 6, SOUTH); b(3, 6, EAST); b(4, 6, EAST); b(5, 6, EAST); b(6, 6, EAST); b(7, 6, NORTH); b(8, 6, SOUTH); br(9, 6); b(10, 6, WEST); b(12, 6, SOUTH)
+            b(2, 7, SOUTH); b(4, 7, NORTH); b(7, 7, NORTH); b(8, 7, WEST); b(9, 7, NORTH); b(10, 7, WEST); b(12, 7, SOUTH)
+            b(2, 8, SOUTH); b(3, 8, EAST); b(4, 8, NORTH); b(9, 8, SOUTH); br(10, 8); b(11, 8, WEST); b(12, 8, WEST)
+            b(2, 9, EAST); wc(3, 9, NORTH); b(4, 9, EAST); vxu(5, 9, EAST, true); b(8, 9, SOUTH); vgt(9, 9, SOUTH, true); b(10, 9, NORTH)
+            b(4, 10, NORTH); b(5, 10, SOUTH); b(6, 10, SOUTH); b(7, 10, WEST); br(8, 10); b(9, 10, WEST); b(10, 10, NORTH)
+            b(4, 11, NORTH); br(5, 11); b(6, 11, WEST); b(8, 11, EAST); b(9, 11, EAST); b(10, 11, NORTH)
+            b(5, 12, EAST)
+        },
+
+        // rs_03_revc (85x97, 5566 parts)
+        "rs_03_revc" to compactSol(
+            "1:Bs15,Bw16-42",
+            "2:Bs15,Be18-24,Bs25,Bw26-79",
+            "3:Be5-14,R15,Be16-17,R18,Be19-24,R25,Be26-33,R34,Be35-41,R42,Be43-56,Bs57,Bw58-64,Bn79",
+            "4:Bn5,Be12-14,R15,Be16-17,R18,Be19-20,Bs21,Bs25,Be30-31,R32,Be33,R34,Be35-41,R42,Be43-52,Bs53,Bw54-56,R57,Bw58-63,R64,Bw65-78,Bn79",
+            "5:Be4,R5,Be6-11,R12,Be13-14,R15-16,Be17,R18,Be19-20,R21,Be22-24,R25,Be26-28,Bs29,R30,Bw31,R32,Bw33,R34,Bw35-41,R42,Bw43-44,Bs53,Bs57,Bn62,Bn64,Bn78-79",
+            "6:Bn4-5,Bn12,Be14,R15-16,Bs17,Bn18,Bn20,Bs21,Bs25,Bs29,Bn30,Be31,R32,Be33,R34,Be35,R36,Be37-41,R42,Be43,R44,Be45-52,R53,Be54-56,R57,Be58-60,Bs61,Bn62,Bn64,Bn78-79",
+            "7:Bn4-5,Bn12,Bn14,Bs15,Bn16,Bs17,Bn18,Be19,R20-21,Be22-24,R25,Be26-28,R29-32,Bs33,Bn34,Bn36,Be39-41,R42,Be43,R44,Be45-52,R53,Be54-56,R57,Be58-60,R61-62,Be63,R64,Be65-68,Bs69,Bn78-79",
+            "8:Bn4-5,Bn12,Bn14,Bs15,Bn16,Bs17,Bn18-20,Bs21,Be22-24,R25,Be26-28,R29-34,Bs35,Bn36,Be38,R39,Be40-41,R42,Be43,R44,Be45-52,R53,Be54-56,R57,Be58-60,R61-62,Bs63,Bn64,Bs69,Bn78-79",
+            "9:Bn4-5,Bn12,Bn14,Bs15,Bn16,Bs17,Bn18-20,Bs21,Bn22,Be24,R25,Be26-28,R29-36,Bs37,Bn38-39,Be40-41,R42,Be43,R44,Be45-52,R53,Be54-56,R57,Be58-60,R61-64,Bs65,Bs69,Bn78-79",
+            "10:Bn4-5,Bn12,Bn14,Bs15,Bn16,Bs17,Bn18-20,Bs21,Bn22,Bn24,Bs25,Be27-28,R29-40,Be41,R42,Be43,R44,Be45-48,Bs49,Bs53,Bs57,Bs61,Bn62,Bs63,Bn64,Bs65,Bs69,Bn78-79",
+            "11:Bn4-5,Bn12,Bn14,Bs15,Bn16,Bs17,Bn18-20,Bs21,Bn22,Be23,R24-25,Be26,R27,Be28,R29-40,Bs41,Bn42,Bn44,Bs49,Bs53,Bs57,Bs61,Bn62,Bs63,Bn64,Bs65,Bs69,Bn78-79",
+            "12:Bn4-5,Bn12,Bn14,Bs15,Bn16,Bs17,Bn18-20,Bs21,Bn22-24,Bs25,Be26,R27,Be28,R29-42,Bs43,Bn44,Bs49,Bs53,Bs57,Bs61,Bn62,Bs63,Bn64,Bs65,Bs69,Bn78-79",
+            "13:Bn4-5,Bn12,Bn14,Bs15,Bn16,Bs17,Bn18-20,Bs21,Bn22-24,Bs25,Bn26-27,Be28,R29-44,Bs45,Bs49,Bs53,Bs57,Bs61,Bn62,Bs63,Bn64,Bs65,Bs69,Bn78-79",
+            "14:Bn4-5,Bs6,Bw7-11,R12,Bw13,R14-45,Bw46-48,R49,Bw50-52,R53,Bw54-56,R57,Bw58-60,R61-65,Bw66-68,Bs69,Bn78-79",
+            "15:Bn4-5,Bs6-7,Bw8-11,R12,Bw13,R14-45,Bw46-48,R49,Bw50-52,R53,Bw54-56,Bs57,Be60,R61-65,Be66-67,R68-69,Be70-71,Bs72,Bn78-79",
+            "16:Bn4-5,Bs6-8,Bw9-11,R12,Bw13,R14-45,Bw46-48,R49,Bw50-51,Bs53,Be54-55,R56-57,Be58-59,R60-65,Be66-67,R68-69,Be70-71,R72,Be73-75,Bs76,Bn78-79",
+            "17:Bn4-5,Bs6-9,Bw10-11,R12,Bw13,R14-45,Bw46-48,R49,Bw50,Bn51,Be52,R53-54,Be55,R56-57,Be58-59,R60-65,Be66-67,R68-69,Be70-71,R72,Be73-74,Bs75-76,Bn78-79",
+            "18:Bn4-5,Bs6-10,Bw11,R12,Bw13,R14-45,Bw46-48,Bs49,Bn50-52,Bs53,Bn54,Be55,R56-57,Be58-59,R60-65,Be66-67,R68-69,Be70-71,R72,Be73-74,R75-76,Bs77,Bn78-79",
+            "19:Bn4-5,Bs6-10,Bn12,Bn14,Bs15,Bn16,Bs17,Bn18-20,Bs21,Bn22-24,Bs25,Bn26-28,Bs29,Bn30-32,Bs33,Bn34,Bs35,Bn36,Bs37,Bn38-40,Bs41,Bn42,Bs43,Bn44,Bs45,Be46-47,R48-57,Be58-59,R60-65,Be66-67,R68-69,Be70-71,R72,Bs73,Bs75-77,Bn78-79",
+            "20:Bn4-5,Bs6-10,Bn12,Bn14,Bs15,Bn16,Bs17,Bn18-20,Bs21,Bn22-24,Bs25,Bn26-28,Bs29,Bn30-32,Bs33,Bn34,Bs35,Bn36,Bs37,Bn38-40,Bs41,Bn42,Bs43,Bn44,Bs45,Bn46,Be47,R48-57,Be58-59,R60-65,Be66-67,R68-69,Be70-71,R72-73,Bs74-77,Bn78-79",
+            "21:Bn4-5,Bs6-10,Bn12,Bn14,Bs15,Bn16,Bs17,Bn18-20,Bs21,Bn22-24,Bs25,Bn26-28,Bs29,Bn30-32,Bs33,Bn34,Bs35,Bn36,Bs37,Bn38-40,Bs41,Bn42,Bs43,Bn44,Bs45,Bn46-48,Bs49,Bn50-52,Bs53,Bn54-56,Bs57,Bn60,Bs61,Bn62,Bs63,Bn64,Bs65,Bn68,Bs69,Bs72-77,Bn78-79",
+            "22:Bn4-5,Bs6-10,Bn12,Un14,Bs15,Xn16,Bs17,Bn18,1n19,Bn20,Bs21,Bn22,1n23,Bn24,Bs25,Bn26,1n27,Bn28,Bs29,Bn30,2n31,Bn32,Bs33,Cn34,Bs35,Cn36,Bs37,Bn38,2n39,Bn40,Bs41,An42,Bs43,An44,Bs45,Bn46,2n47,Bn48,Bs49,Bn50,1n51,Bn52,Bs53,Bn54,1n55,Bn56,Bs57,3n59,Bn60,Bs61,Cn62,Bs63,Cn64,Bs65,3n67,Bn68,Bs69,Bs72-77,Bn78-79",
+            "23:Bn4-5,Bs6-10,Bn12,Bn14,Bw15,Bn16,Bw17,Bn19,Bw20-21,Bn23,Bw24-25,Bn27,Bw28-29,Bn31,Bw32-33,Bn34,Bw35,Bn36,Bw37,Bn39,Bw40-41,Bn42,Bw43,Bn44,Bw45,Bn47,Bw48-49,Bn51,Bw52-53,Bn55,Bw56-57,Bn59,Bw60-61,Bn62,Bw63,Bn64,Bw65,Bn67,Bw68-69,Bs72-77,Bn78-79",
+            "24:Bn4-5,Bs6-10,Bn12,Bs15,Bw16-71,R72,Bw73,Bs74-77,Bn78-79",
+            "25:Bn4-5,Bs6-9,Be10-11,R12,Be13-14,R15,Be16,Bs17,Bs21,Bw22-71,R72,Bw73-74,Bs75-77,Bn78-79",
+            "26:Bn4-5,Bs6-8,Be9-11,R12,Be13-14,R15,Be16,R17,Be18-20,R21,Be22,Bs23,Bs25,Bw26-71,R72,Bw73-75,Bs76-77,Bn78-79",
+            "27:Bn4-5,Bs6-7,Be8-11,R12,Be13-14,R15,Be16,R17,Be18-20,R21,Be22,R23,Be24,R25,Be26-28,Bs29,Bs31,Bw32-71,R72,Bw73-76,Bs77,Bn78-79",
+            "28:Bn4-5,Bs6,Be7-11,R12,Be13-14,R15,Be16,R17,Be18-20,R21,Be22,R23,Be24,R25,Be26-28,R29,Be30,R31,Be32,Bs33,Bs37,Bw38-71,R72,Bw73-77,Bn78-79",
+            "29:Bn4-5,Be6-11,R12,Be13-14,R15,Be16,R17,Be18-20,R21,Be22,R23,Be24,R25,Be26-28,R29,Be30,R31,Be32,R33,Be34-36,R37,Be38-42,Bs43,Bs72,Bn78-79",
+            "30:Bn4-5,Bn12,Bs15,Bs17,Bs21,Bs23,Bs25,Bs29,Bs31,Bs33,Bs37,Bs41,Bw42,R43,Bw44-72,Bn78-79",
+            "31:Bn4-5,Bn12,Bs15,Bs17,Bs21,Bs23,Bs25,Bs29,Bs31,Bs33,Bs37,Be39-40,R41,Be42,R43,Be44-61,R62,Be63,R64,Be65-68,Bs69,Bn72,Bn78-79",
+            "32:Bn4-5,Bn12,Bs15,Bs17,Bs21,Bs23,Bs25,Be27-28,R29,Be30,R31,Be32,R33,Be34-36,R37,Be38,R39,Be40,R41,Be42,R43,Be44-52,Bs53,Bn62,Bn64,Bs69,Bn72,Bn78-79",
+            "33:Bn4-5,Bn12,Bs15,Bs17,Bs21,Bs23,Bs25,Bn27,Bs29,Bs31,Bs33,Be35-36,R37,Be38,R39,Be40,R41,Be42,R43,Be44-52,R53,Be54-60,Bs61,Bn62,Bn64,Bs69,Bn72,Bn78-79",
+            "34:Bn4-5,Bn12,Bs15,Bs17,Be20,R21,Be22,R23,Be24,R25,Be26,R27,Be28,R29,Be30,R31,Be32,R33,Be34,R35,Be36,R37,Be38,R39,Be40,R41,Be42,R43,Be44,Bs45,Bs53,Bs61,Bn62,Bn64,Bs69,Bn72,Bn78-79",
+            "35:Bn4-5,Bn12,Bs15,Bs17,Bn20,Bs21,Bs23,Bs25,Bn27,Bs29,Bs31,Bs33,Bn35,Bs37,Be38,R39,Be40,R41,Be42,R43,Be44,R45,Be46-52,R53,Be54-60,R61-62,Bs63,Bn64,Bs69,Bn72,Bn78-79",
+            "36:Bn4-5,Bn12,Bs15,Bs17,Bn20,Bs21,Bs23,Bs25,Bn27,Bs29,Bs31,Bs33,Bn35,Bs37,Bn38-39,Be40,R41,Be42,R43,Be44,R45,Be46-52,R53,Be54-60,R61-64,Bs65,Bs69,Bn72,Bn78-79",
+            "37:Bn4-5,Bn12,Bs15,Bs17,Bn20,Bs21,Bs23,Bs25,Be26,R27,Be28,R29,Be30,R31,Be32,R33,Be34,R35,Be36,R37-41,Be42,R43,Be44,R45,Be46,Bs47,Bs53,Bs61,Bn62,Bs63,Bn64,Bs65,Bs69,Bn72,Bn78-79",
+            "38:Bn4-5,Bn12,Bs15,Bs17,Bn20,Bs21,Bs23,Bs25,Bn26-27,Be28,R29,Be30,R31,Be32,R33,Be34,R35,Be36,R37-41,Be42,R43,Be44,R45,Be46,R47,Be48,Bs49,Bs53,Bs61,Bn62,Bs63,Bn64,Bs65,Bs69,Bn72,Bn78-79",
+            "39:Bn4-5,Bn12,Bs15,Bs17,Bn20,Bs21,Bs23,Bs25,Bn26-28,Bs29,Bs31,Bs33,Be34,R35,Be36,R37-41,Be42,R43,Be44,R45,Be46,R47,Be48,R49,Be50-52,R53,Be54,Bs55,Bs61,Bn62,Bs63,Bn64,Bs65,Bs69,Bn72,Bn78-79",
+            "40:Bn4-5,Bn12,Bs15,Bs17,Bn20,Bs21,Bs23,Bs25,Bn26-28,Bs29,Bs31,Bs33,Bn34-35,Be36,R37-41,Be42,R43,Be44,R45,Be46,R47,Be48,R49,Be50-52,R53,Be54,R55,Be56,Bs57,Bs61,Bn62,Bs63,Bn64,Bs65,Bs69,Bn72,Bn78-79",
+            "41:Bs1,Bw2-3,R4-5,Bw6-11,R12,Bw13-14,R15,Bw16,R17,Bw18-19,R20-21,Bw22,R23,Bw24,R25-29,Bw30,R31,Bw32,R33-41,Bw42,R43,Bw44,R45,Bw46,R47,Bw48,R49,Bw50-52,R53,Bw54,R55,Bw56,R57,Bw58-60,R61-65,Bw66-67,Bs69,Bn72,Bn78-79",
+            "42:Bs1-2,Bw3,R4-5,Bw6-11,R12,Bw13-14,R15,Bw16,R17,Bw18-19,R20-21,Bw22,R23,Bw24,R25-29,Bw30,R31,Bw32,R33-41,Bw42,R43,Bw44,R45,Bw46,R47,Bw48,R49,Bw50-52,R53,Bw54,R55,Bw56,R57,Bw58-60,R61-65,Bw66,Bn67,Be68,R69,Be70-71,R72,Be73-77,R78-79,Be80-81,Bs82",
+            "43:Bs1-2,Bn4-5,Bn12,Be14,R15,Be16,R17,Be18-19,R20-21,Be22,R23,Be24,R25-29,Be30,R31,Be32,R33-41,Be42,R43,Be44,R45,Be46,R47,Be48,R49,Be50-52,R53,Be54,R55,Be56,R57,Be58-60,R61-69,Be70-71,R72,Be73-77,Bn78-79,Bs82",
+            "44:Bs1-2,Bn4-5,Bn12,Bn14,Bs15,Bs17,Bn20,Bs21,Be22,R23,Be24,R25-29,Be30,R31,Be32,R33-41,Be42,R43,Be44,R45-47,Be48,R49,Be50-52,R53-55,Be56,R57,Be58-60,R61-69,Be70-71,R72,Be73-78,Bn79,Bs82",
+            "45:Bs1-2,Bn4-5,Bw6-11,R12,Bw13,R14-15,Bw16,R17,Bw18-19,R20-23,Bw24,R25-31,Bw32,R33-41,Bw42,R43,Bw44,R45-47,Bw48,R49,Bw50-52,R53-55,Bw56,Bs57,Be60,R61-69,Be70-71,R72,Be73-80,Bs81-82",
+            "46:Bs1-3,R4,Bw5-11,R12,Bw13,R14-17,Bw18-19,R20-23,Bw24,R25-31,Bw32,R33-41,Bw42,R43,Bw44,R45-49,Bw50-52,Bs53,Bn54,Bs55,Bn56,Bs57,Bn60,Bs61,Bn62,Bs63,Bn64,Bs65,Bn66-68,Bs69,Bn72,Bs81-82",
+            "47:Bs1-3,Bn4,Bw5-11,R12,Bw13,R14-17,Bw18-19,R20-23,Bw24,R25-31,Bw32,Bs33,Bn34-36,Bs37,Bn38-40,Bs41,Be42,R43,Be44,R45-49,Be50-51,R52-57,Be58-59,R60-69,Be70-71,R72,Be73-79,Bs80-82",
+            "48:Bs1-3,Bs11,R12,Bw13,R14-17,Bw18-19,R20-43,Bw44,Bs45,Bn46,Bs47,Bn48,Bs49,Bn52,Bs53,Bn54,Bs55,Bn56,Bs57,Bn60,Bs61,Bn62,Bs63,Bn64,Bs65,Bn66-68,Bs69,Bn72,Bs80-82",
+            "49:Bs1-3,Bs11,Bn12,Bn14,Bs15,Bn16,Bs17,Bn20,Bs21,Bn22,Bs23,Bn24,Bs25,Bn26-28,Bs29,Bn30,Bs31,Bn32,Bs33,Bn34-36,Bs37,Bn38-40,Bs41,Bn42,Bs43,Bn44,Bs45,Bn46,Bs47,Bn48,Bs49,Bn52,Bs53,Bn54,Bs55,Bn56,Bs57,Bn60,Bs61,Bn62,Bs63,Bn64,Bs65,Bn66-68,Bs69,Bn72,Bs80-82",
+            "50:Bs1-3,Bs11,Bn12,An14,Bs15,An16,Bs17,3n19,Bn20,Bs21,Gn22,Bs23,Gn24,Bs25,Bn26,2n27,Bn28,Bs29,Tn30,Bs31,Tn32,Bs33,Bn34,2n35,Bn36,Bs37,Bn38,1n39,Bn40,Bs41,Un42,Bs43,Un44,Bs45,Gn46,Bs47,Gn48,Bs49,3n51,Bn52,Bs53,Tn54,Bs55,Tn56,Bs57,3n59,Bn60,Bs61,Cn62,Bs63,An64,Bs65,Bn66,2n67,Bn68,Bs69,Bn72,Bs80-82",
+            "51:Bs1-3,Bs11,Bn12,Bn14,Bw15,Bn16,Bw17,Bn19,Bw20-21,Bn22,Bw23,Bn24,Bw25,Bn27,Bw28-29,Bn30,Bw31,Bn32,Bw33,Bn35,Bw36-37,Bn39,Bw40-41,Bn42,Bw43,Bn44,Bw45,Bn46,Bw47,Bn48,Bw49,Bn51,Bw52-53,Bn54,Bw55,Bn56,Bw57,Bn59,Bw60-61,Bn62,Bw63,Bn64,Bw65,Bn67,Bw68-69,Bn72,Bs80-82",
+            "52:Bs1-3,Bs11,Bn12,Bs18,Bw19-71,R72,Bw73-80,Bs81-82",
+            "53:Bs1-3,Be11,R12,Be13-17,R18,Be19-21,Bs22,Bw23-34,R35,Bw36,R37,Bw38-58,R59,Bw60,R61,Bw62-67,Bn72,Bs81-82",
+            "54:Bs1-2,Be3-10,R11-12,Be13-17,R18,Be19-21,R22,Be23,Bs24,Bs26,Bw27-34,R35,Bw36,R37,Bw38-42,R43,Bw44,R45,Bw46-58,R59,Bw60,R61,Bw62-66,R67,Bw68-71,R72,Bw73-81,Bs82",
+            "55:Bs1-2,Bn11-12,Bs18,Bs22,Be23,R24,Be25,R26,Be27-34,R35,Be36,R37,Be38-42,R43,Be44,R45,Be46-53,Bs54,Bw55-58,R59,Bw60,R61,Bw62-66,R67,Bw68-71,R72,Bw73-78,Bs82",
+            "56:Bs1-2,Be5-10,R11-12,Be13-17,R18,Be19-21,R22-24,Be25,R26,Be27-34,R35,Be36,R37,Be38-42,R43,Be44,R45,Be46-53,R54,Be55-57,Bs58,Bn59,Bn61,Bn67,Bn72,Bn78,Bs82",
+            "57:Bs1,Be2-4,R5,Be6-10,R11-12,Be13-17,R18,Be19-21,R22-26,Be27,Bs28,Bs30,Bw31-34,R35,Bw36,R37,Bw38-42,R43,Bw44,R45,Bw46-53,R54,Bw55-57,R58-59,Bw60,R61,Bw62-66,R67,Bw68-71,R72,Bw73-77,R78,Bw79-82",
+            "58:Be1-4,R5,Be6-10,R11-12,Be13-17,R18,Be19-21,R22-26,Be27,R28,Be29,R30,Be31-33,Bs34,Bn35,Bn37,Be40-42,R43,Be44,R45,Be46-53,R54,Be55-57,R58-59,Be60,R61,Be62-65,Bs66,Bn67,Bn72,Bn78",
+            "59:Bn5,Bn11-12,Bs18,Be20-21,R22-26,Be27,R28,Be29,R30,Be31-33,R34-35,Be36,R37,Be38-39,R40,Be41-42,R43,Be44,R45,Be46-49,Bs50,Bs54,Bs58,Bn59,Bn61,Bs66,Bn67,Bn72,Bn78",
+            "60:Bn5,Bn11-12,Be16-17,R18,Be19,R20,Be21,R22-26,Be27,R28,Be29,R30,Be31-33,R34-35,Be36,R37,Be38-39,R40,Be41,Bs42,Bn43,Bn45,Be47-49,R50,Be51-53,R54,Be55-57,R58-59,Be60,R61,Be62-65,R66-67,Bs68,Bn72,Bn78",
+            "61:Bn5,Bn11-12,Bn16,Bs18,Be19,R20,Be21,R22-26,Be27,R28,Be29,R30,Be31-33,R34-35,Be36,R37,Be38-39,R40,Be41,R42-43,Bs44,Bn45,Bn47,Bs50,Bs54,Bs58,Bn59,Bn61,Bs66,Bn67,Bs68,Bn72,Bn78",
+            "62:Bn5,Bn11-12,Bn16,Bs18,Bn19-20,Be21,R22-26,Be27,R28,Be29,R30,Be31-33,R34-35,Be36,R37,Be38-39,R40,Be41,R42-45,Bs46,Bn47,Bs50,Bs54,Bs58,Bn59,Bn61,Bs66,Bn67,Bs68,Bn72,Bn78",
+            "63:Bn5,Bn11-12,Be15,R16,Be17,R18-26,Be27,R28,Be29,R30,Be31-33,R34-35,Bs36,Bn37,Be39,R40,Be41,R42-47,Be48-49,R50,Be51-53,R54,Be55-57,R58-59,Bs60,Bn61,Bs66,Bn67,Bs68,Bn72,Bn78",
+            "64:Bn5,Bn11-12,Bn15-16,Be17,R18-26,Be27,R28,Be29,R30,Be31-33,R34-37,Bs38,Bn39-40,Be41,R42-47,Be48-49,R50,Be51-53,R54,Be55-57,R58-61,Bs62,Bs66,Bn67,Bs68,Bn72,Bn78",
+            "65:Bn5,Bs6,Bw7-10,R11-12,Bw13-14,R15-26,Bw27,R28,Bw29,R30,Bw31-33,R34-47,Bw48-49,R50,Bw51-53,R54,Bw55-57,R58-62,Bw63,Bs66,Bn67,Bs68,Bn72,Bn78",
+            "66:Bn5,Bs6-7,Bw8-10,R11-12,Bw13-14,R15-26,Bw27,R28,Bw29,R30,Bw31-33,R34-47,Bw48-49,R50,Bw51-53,R54,Bw55-57,Bs58,Bn59,Bs60,Bn61,Bs62,Bn63,Bs66,Bn67,Bs68,Bn72,Bn78",
+            "67:Bn5,Bs6-7,Bn11-12,Bn15-17,Bs18,Bn19-21,Bs22,Bn23,Bs24,Bn25,Bs26,Be27,R28,Be29,R30,Be31-33,R34-47,Be48-49,R50,Be51-53,R54,Be55-56,R57-63,Be64-65,R66-68,Be69-71,Bn72,Bn78",
+            "68:Bn5,Bs6-8,Bw9-10,R11-12,Bw13-14,R15-30,Bw31-33,R34-47,Bw48-49,R50,Bw51-52,Bs54,Be56,R57-63,Be64-65,R66-68,Be69-76,Bs77,Bn78",
+            "69:Bn5,Bs6-8,Bn11-12,Bn15-17,Bs18,Bn19-21,Bs22,Bn23,Bs24,Bn25,Bs26,Bn27,Bs28,Bn29,Bs30,Be31-33,R34-47,Be48-49,R50,Be51,R52,Be53,R54,Be55,R56-63,Be64-65,R66-68,Be69-72,Bs73,Bs77,Bn78",
+            "70:Bn5,Bs6-9,Bw10,R11-12,Bw13-14,R15-31,Bw32-33,R34-47,Bw48-49,R50,Bw51,Bn52,Be53,R54,Be55,R56-63,Be64-65,R66-68,Be69-72,R73,Be74,Bs75,Bs77,Bn78",
+            "71:Bn5,Bs6-10,R11-12,Bw13-14,R15-31,Bw32-33,R34-47,Bw48-49,Bs50,Bn51-53,Bs54,Be55,R56-63,Be64-65,R66-68,Be69-72,R73,Be74,R75,Bs76-77,Bn78",
+            "72:Bn5,Bs6-10,Bn11-12,Bn15-17,Bs18,Bn19-21,Bs22,Bn23,Bs24,Bn25,Bs26,Bn27,Bs28,Bn29,Bs30,Bn31,Bs34,Bn35,Bs36,Bn37,Bs38,Bn39-41,Bs42,Bn43,Bs44,Bn45,Bs46,Bn47,Be48,R49-63,Be64-65,R66-68,Be69-72,R73,Bs74-77,Bn78",
+            "73:Bn5,Bs6-10,Bn11-12,Bn15-17,Bs18,Bn19-21,Bs22,Bn23,Bs24,Bn25,Bs26,Bn27,Bs28,Bn29,Bs30,Bn31,Bs34,Bn35,Bs36,Bn37,Bs38,Bn39-41,Bs42,Bn43,Bs44,Bn45,Bs46,Bn47-49,Bs50,Bn51-53,Bs54,Bn55-57,Bs58,Bn59,Bs60,Bn61,Bs62,Bn63,Bs66,Bn67,Bs68,Bs73-77,Bn78",
+            "74:Bn5,Bs6-10,Bn11-12,Bn15,1n16,Bn17,Bs18,Bn19,1n20,Bn21,Bs22,Un23,Bs24,Un25,Bs26,Gn27,Bs28,Tn29,Bs30,Bn31,3n32,Bs34,Cn35,Bs36,An37,Bs38,Bn39,2n40,Bn41,Bs42,Cn43,Bs44,An45,Bs46,Bn47,2n48,Bn49,Bs50,Bn51,1n52,Bn53,Bs54,Bn55,1n56,Bn57,Bs58,Gn59,Bs60,Tn61,Bs62,Bn63,3n64,Bs66,Gn67,Bs68,Bs73-77,Bn78",
+            "75:Bn5,Bs6-10,Bn11-12,Bn16,Bw17-18,Bn20,Bw21-22,Bn23,Bw24,Bn25,Bw26,Bn27,Bw28,Bn29,Bw30,Bn32,Bw33-34,Bn35,Bw36,Bn37,Bw38,Bn40,Bw41-42,Bn43,Bw44,Bn45,Bw46,Bn48,Bw49-50,Bn52,Bw53-54,Bn56,Bw57-58,Bn59,Bw60,Bn61,Bw62,Bn64,Bw65-66,Bn67,Bw68,Bs73-77,Bn78",
+            "76:Bn5,Bs6-9,Be10,R11-12,Be13-18,Bs19,Bs23,Bw24-72,R73,Bw74,Bs75-77,Bn78",
+            "77:Bn5,Bs6-8,Be9-10,R11-12,Be13-18,R19,Be20-22,R23,Be24,Bs25,Bs27,Bw28-72,R73,Bw74-75,Bs76-77,Bn78",
+            "78:Bn5,Bs6-7,Be8-10,R11-12,Be13-18,R19,Be20-22,R23,Be24,R25,Be26,R27,Be28-30,Bs31,Bs33,Bw34-72,R73,Bw74-76,Bs77,Bn78",
+            "79:Bn5,Bs6,Be7-10,R11-12,Be13-18,R19,Be20-22,R23,Be24,R25,Be26,R27,Be28-30,R31,Be32,R33,Be34,Bs35,Bs39,Bw40-72,R73,Bw74-77,Bn78",
+            "80:Bn5,Be6-10,R11-12,Be13-18,R19,Be20-22,R23,Be24,R25,Be26,R27,Be28-30,R31,Be32,R33,Be34,R35,Be36-38,R39,Be40,Bs41,Be48-62,Bs63,Bs73,Bn78",
+            "81:Bn5,Bn11-12,Bs19,Bs23,Bs25,Bs27,Bs31,Bs33,Bs35,Bs39,Be40,R41,Be42-47,R48,Be49-60,Bs61,Bw62,R63,Bw64,Bs73,Bn78",
+            "82:Bn5,Bn11-12,Bs19,Be20-22,R23,Be24,R25,Be26,R27,Be28-30,R31,Be32,R33,Be34,R35,Be36-38,R39-42,Bs43,Bn48,Be56-60,R61-64,Bs65,Bs73,Bn78",
+            "83:Bn5,Bn11-12,Bs19,Bn20,Bs23,Bs25,Bs27,Be29-30,R31,Be32,R33,Be34,R35,Be36-38,R39-43,Be44-47,R48,Be49-50,Bs51,Bn56,Bs61,Bn62,Bs63,Bn64,Bs65,Bs73,Bn78",
+            "84:Bn5,Bn11-12,Bs19,Bn20,Bs23,Bs25,Bs27,Bn29,Bs31,Bs33,Bs35,Be37-38,R39-43,Be44-47,R48,Be49-50,R51,Be52-55,R56,Be57-58,Bs59,Bs61,Bn62,Bs63,Bn64,Bs65,Bs73,Bn78",
+            "85:Bn5,Bn11-12,Bs19,Bn20,Bs23,Bs25,Bs27,Be28,R29,Be30,R31,Be32,R33,Be34,R35,Be36,R37,Be38,R39-43,Be44,Bs45,Bn48,Bs51,Bn56,Bs59,Bs61,Bn62,Bs63,Bn64,Bs65,Bs73,Bn78",
+            "86:Bn5,Bn11-12,Bs19,Bn20,Bs23,Bs25,Bs27,Bn28-29,Be30,R31,Be32,R33,Be34,R35,Be36,R37,Be38,R39-43,Be44,R45,Be46,Bs47,Bn48,Bs51,Bn56,Bs59,Bs61,Bn62,Bs63,Bn64,Bs65,Bs73,Bn78",
+            "87:Bn5,Bn11-12,Bs19,Bn20,Bs23,Bs25,Bs27,Bn28-30,Bs31,Bs33,Bs35,Be36,R37,Be38,R39-43,Be44,R45,Be46,R47-48,Be49-50,R51,Be52,Bs53,Bn56,Bs59,Bs61,Bn62,Bs63,Bn64,Bs65,Bs73,Bn78",
+            "88:Bn5,Bn11-12,Bs19,Bn20,Bs23,Bs25,Bs27,Bn28-30,Bs31,Bs33,Bs35,Bn36-37,Be38,R39-43,Be44,R45,Be46,R47-48,Be49-50,R51,Be52,R53,Be54,Bs55,Bn56,Bs59,Bs61,Bn62,Bs63,Bn64,Bs65,Bs73,Bn78",
+            "89:Bn5,Bn11,R12,Bw13-18,Bs19,Bn20,Bs23,Be24,R25,Be26,R27-31,Be32,R33,Be34,R35-43,Be44,R45,Be46,R47-48,Be49-50,R51,Be52,R53,Be54,R55-56,Be57-58,R59,Be60,R61-65,Be66-72,R73,Be74-77,Bn78",
+            "90:Bn5,Bw6-11,R12,Bw13-17,R18-20,Bw21-22,R23-31,Bw32,R33,Bw34,R35-48,Bw49-50,R51,Bw52,R53,Bw54,Bs55,Bn56,Bs59,Bs61,Bn62,Bs63,Bn64,Bs65,Bs73",
+            "91:Bn12,Bw13-17,R18-20,Bw21-22,R23-48,Bw49-50,R51-56,Bw57-58,R59,Bw60,Bs61,Bn62,Bs63,Bn64,Bs65,Bs73",
+            "92:Bn18,Bs19,Bn20,Bs23,Bn24,Bs25,Bn26,Bs27,Bn28-30,Bs31,Bn32,Bs33,Bn34,Bs35,Bn36-38,Bs39,Bn40,Bs41,Bn42,Bs43,Bn44,Bs45,Bn46,Bs47,Bn48,Bs51,Bn52,Bs53,Bn54,Bs55,Bn56,Bs59,Bn60,Bs61,Bn62,Bs63,Bn64,Bs65,Bs73",
+            "93:Tn18,Bs19,Bn20,3n21,Bs23,Cn24,Bs25,An26,Bs27,Bn28,2n29,Bn30,Bs31,Cn32,Bs33,An34,Bs35,Bn36,2n37,Bn38,Bs39,Gn40,Bs41,Tn42,Bs43,Gn44,Bs45,Tn46,Bs47,Bn48,3n49,Bs51,Gn52,Bs53,Tn54,Bs55,Bn56,3n57,Bs59,Xn60,Bs61,Cn62,Bs63,An64,Bs65,Bs73",
+            "94:Bn18,Bw19,Bn21,Bw22-23,Bn24,Bw25,Bn26,Bw27,Bn29,Bw30-31,Bn32,Bw33,Bn34,Bw35,Bn37,Bw38-39,Bn40,Bw41,Bn42,Bw43,Bn44,Bw45,Bn46,Bw47,Bn49,Bw50-51,Bn52,Bw53,Bn54,Bw55,Bn57,Bw58-59,Bn60,Bw61,Bn62,Bw63,Bn64,Bw65,Bs73",
+            "95:Bs42,Bw43-73"
+        ),
+
+        // rs_09_splc (11x11, 85 parts)
+        "rs_09_splc" to sol {
+            b(6, 0, EAST); b(7, 0, EAST); b(8, 0, EAST); b(9, 0, EAST); b(10, 0, SOUTH)
+            b(0, 1, EAST); wa(1, 1, EAST); b(2, 1, EAST); b(3, 1, SOUTH); b(5, 1, SOUTH); b(6, 1, NORTH); b(10, 1, SOUTH)
+            b(0, 2, NORTH); b(2, 2, EAST); br(3, 2); b(4, 2, EAST); br(5, 2); b(6, 2, NORTH); b(10, 2, SOUTH)
+            b(0, 3, NORTH); b(2, 3, NORTH); b(3, 3, SOUTH); wx(5, 3, SOUTH); vxu(7, 3, NORTH, true); b(8, 3, SOUTH); b(10, 3, SOUTH)
+            b(0, 4, NORTH); b(2, 4, NORTH); b(3, 4, SOUTH); b(4, 4, WEST); b(5, 4, WEST); b(7, 4, NORTH); b(8, 4, EAST); b(9, 4, SOUTH); b(10, 4, SOUTH)
+            b(0, 5, NORTH); b(2, 5, NORTH); b(3, 5, SOUTH); b(6, 5, SOUTH); vgt(7, 5, NORTH, true); b(8, 5, SOUTH); b(9, 5, SOUTH); b(10, 5, SOUTH)
+            b(0, 6, NORTH); b(2, 6, NORTH); b(3, 6, EAST); b(4, 6, EAST); b(5, 6, EAST); b(6, 6, SOUTH); b(7, 6, NORTH); br(8, 6); br(9, 6); b(10, 6, WEST)
+            b(0, 7, NORTH); b(2, 7, NORTH); b(4, 7, NORTH); wc(5, 7, WEST); b(6, 7, SOUTH); b(8, 7, SOUTH); b(9, 7, SOUTH)
+            b(0, 8, NORTH); b(2, 8, NORTH); b(3, 8, EAST); b(4, 8, EAST); b(5, 8, NORTH); b(6, 8, SOUTH); b(8, 8, SOUTH); b(9, 8, SOUTH)
+            b(0, 9, NORTH); b(2, 9, NORTH); vca(3, 9, WEST, true); b(4, 9, WEST); b(5, 9, WEST); b(6, 9, WEST); b(7, 9, WEST); b(8, 9, WEST); b(9, 9, SOUTH)
+            b(0, 10, NORTH); b(1, 10, WEST); b(2, 10, WEST); b(3, 10, WEST); b(6, 10, WEST); b(7, 10, WEST); b(8, 10, WEST); b(9, 10, WEST)
+        },
+
+        // rs_10_stop (27x20, 327 parts)
+        "rs_10_stop" to compactSol(
+            "1:Be5-7,Bs8,Bw9-24",
+            "2:Be1-4,R5,Be6,R7-9,Be10-12,R13,Be14-15,Bs16,Bn17,Bn24",
+            "3:Bn1,Bn5,Be6,R7-9,Be10,R11,Bs12,Bn13,Be15,R16-17,Be18-19,Bs20,Bn24",
+            "4:Bn1,Bs2,Bw3-4,R5-9,Bw10,R11-13,Bw14,R15-17,Bw18,Bs20,Bn24",
+            "5:Bn1,Bs2-3,Bw4,R5-9,Bw10,R11-13,Bw14,Bn15,Bs16,Bn17-18,Be19,R20,Be21-22,Bs23,Bn24",
+            "6:Bn1,Bs2-3,Bn5-7,Bs8,Bn9,Bn11,Bs12,Bn13-15,Bs16,Bn17-19,Bs20,Bs23,Bn24",
+            "7:Bn1,Bs2-3,Bn5,1n6,Bn7,Bs8,Bn9,2n10,Bn11,Bs12,Bn13,1n14,Bn15,Bs16,Bn17,1n18,Bn19,Bs20,Bs23,Bn24",
+            "8:Bn1,Bs2-3,Bn6,Bw7-8,Bn10,Bw11-12,Bn14,Bw15-16,Bn18,Bw19-20,Bs23,Bn24",
+            "9:Bn1,Be2,R3,Be4-15,Bs16,Bs23,Bn24",
+            "10:Bn1,Be3-7,Bs8,Bs12,Bw13-15,R16,Bw17-23,Bn24",
+            "11:Bn1,Bs8,Be10-11,R12-13,Be14-15,R16,Be17-19,Bs20,Bn24",
+            "12:Bn1,Be5-7,R8,Be9,R10,Be11,R12-13,Be14-15,R16,Be17-19,R20,Be21-23,Bn24",
+            "13:Bn1,Bw2-4,R5,Bw6-7,R8-13,Bw14-15,R16-17,Bw18-19,Bs20",
+            "14:Bn5,Bn7,Bs8,Bn9-11,Bs12,Bn13,Bn15,Bs16,Bn17,Be18,R19-20,Be21-24,Bs25",
+            "15:Bn5,Bn7,Bs8,Bn9-11,Bs12,Bn13,Bn15,Bs16,Bn17-19,Bs20,Bs25",
+            "16:Bn5,2n6,Bn7,Bs8,Bn9,1n10,Bn11,Bs12,Bn13,2n14,Bn15,Bs16,Bn17,2n18,Bn19,Bs20,Bs25",
+            "17:Bn6,Bw7-8,Bn10,Bw11-12,Bn14,Bw15-16,Bn18,Bw19-20,Bs25",
+            "18:Bs13,Bw14-25"
+        )
+    )
+}

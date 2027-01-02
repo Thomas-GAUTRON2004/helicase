@@ -30,6 +30,8 @@ import com.example.ui.theme.BioAmber
 import com.example.ui.theme.BioCoral
 import com.example.ui.theme.BioCyan
 import com.example.ui.theme.BioEmerald
+import com.example.ui.theme.BioMagenta
+import com.example.ui.theme.BioViolet
 import com.example.ui.theme.BoardSubstrate
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.StatusAccepted
@@ -267,9 +269,12 @@ internal fun computeTrackVisuals(
     // 2) Amorcer les sorties de chaque trieur : bras latéraux colorés et sortie droite blanche
     board.forEach { (pt, cell) ->
         if (pt.x !in 0 until level.width || pt.y !in 0 until level.height) return@forEach
-        if (cell.type == TileType.BRANCH_CA || cell.type == TileType.BRANCH_GT) {
-            val c1 = if (cell.type == TileType.BRANCH_CA) BioCyan else BioEmerald
-            val c2 = if (cell.type == TileType.BRANCH_CA) BioCoral else BioAmber
+        if (cell.type.isBranch) {
+            val (c1, c2) = when (cell.type) {
+                TileType.BRANCH_CA -> BioCyan to BioCoral
+                TileType.BRANCH_GT -> BioEmerald to BioAmber
+                else -> BioViolet to BioMagenta
+            }
             val d1 = DnaSimulator.branchFirstDirection(cell)
             val d2 = DnaSimulator.branchSecondDirection(cell)
             val dDefault = cell.direction
@@ -316,7 +321,7 @@ internal fun computeTrackVisuals(
                     )
                 }
             }
-            cell.type == TileType.BRANCH_CA || cell.type == TileType.BRANCH_GT -> {
+            cell.type.isBranch -> {
                 // La sortie par défaut d'un trieur reste toujours blanche (amorcée à l'étape 2).
                 outgoingByPoint[edge.pt] = TrackWhite
             }
@@ -512,9 +517,12 @@ internal fun DrawScope.drawDropPreviewCell(
             drawLine(BoardSubstrate.copy(alpha = alpha), Offset(center.x, center.y - trackW * 1.1f), Offset(center.x, center.y + trackW * 1.1f), strokeWidth = trackW * 1.85f)
             drawLine(TrackWhite.copy(alpha = alpha), Offset(center.x, center.y - cellH * 0.5f), Offset(center.x, center.y + cellH * 0.5f), strokeWidth = trackW, cap = StrokeCap.Round)
         }
-        TileType.BRANCH_CA, TileType.BRANCH_GT -> {
-            val firstColor = if (cell.type == TileType.BRANCH_CA) BioCyan else BioEmerald
-            val secondColor = if (cell.type == TileType.BRANCH_CA) BioCoral else BioAmber
+        TileType.BRANCH_CA, TileType.BRANCH_GT, TileType.BRANCH_XU -> {
+            val (firstColor, secondColor) = when (cell.type) {
+                TileType.BRANCH_CA -> BioCyan to BioCoral
+                TileType.BRANCH_GT -> BioEmerald to BioAmber
+                else -> BioViolet to BioMagenta
+            }
             val firstDir = DnaSimulator.branchFirstDirection(cell)
             val secondDir = DnaSimulator.branchSecondDirection(cell)
             val defaultDir = cell.direction
@@ -577,12 +585,15 @@ internal fun DrawScope.drawDropPreviewCell(
                 topLeft = Offset(center.x - measured.size.width / 2f, center.y - measured.size.height / 2f)
             )
         }
-        TileType.WRITER_C, TileType.WRITER_A, TileType.WRITER_G, TileType.WRITER_T -> {
+        TileType.WRITER_C, TileType.WRITER_A, TileType.WRITER_G, TileType.WRITER_T,
+        TileType.WRITER_X, TileType.WRITER_U -> {
             val (label, accent) = when (cell.type) {
                 TileType.WRITER_C -> "+C" to BioCyan
                 TileType.WRITER_A -> "+A" to BioCoral
                 TileType.WRITER_G -> "+G" to BioEmerald
-                else -> "+T" to BioAmber
+                TileType.WRITER_T -> "+T" to BioAmber
+                TileType.WRITER_X -> "+X" to BioViolet
+                else -> "+U" to BioMagenta
             }
             val discR = unit * 0.31f
             drawLine(

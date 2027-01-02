@@ -41,6 +41,12 @@ import com.example.ui.theme.BioCyanGlow
 import com.example.ui.theme.BioEmerald
 import com.example.ui.theme.BioEmeraldDark
 import com.example.ui.theme.BioEmeraldGlow
+import com.example.ui.theme.BioMagenta
+import com.example.ui.theme.BioMagentaDark
+import com.example.ui.theme.BioMagentaGlow
+import com.example.ui.theme.BioViolet
+import com.example.ui.theme.BioVioletDark
+import com.example.ui.theme.BioVioletGlow
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LabBorder
 import com.example.ui.theme.LabBorderBright
@@ -61,6 +67,8 @@ fun Nucleotide.primaryColor(): Color = when (this) {
     Nucleotide.A -> BioCoral
     Nucleotide.G -> BioEmerald
     Nucleotide.T -> BioAmber
+    Nucleotide.X -> BioViolet
+    Nucleotide.U -> BioMagenta
 }
 
 fun Nucleotide.glowColor(): Color = when (this) {
@@ -68,6 +76,8 @@ fun Nucleotide.glowColor(): Color = when (this) {
     Nucleotide.A -> BioCoralGlow
     Nucleotide.G -> BioEmeraldGlow
     Nucleotide.T -> BioAmberGlow
+    Nucleotide.X -> BioVioletGlow
+    Nucleotide.U -> BioMagentaGlow
 }
 
 fun Nucleotide.containerColor(): Color = when (this) {
@@ -75,6 +85,8 @@ fun Nucleotide.containerColor(): Color = when (this) {
     Nucleotide.A -> BioCoralDark
     Nucleotide.G -> BioEmeraldDark
     Nucleotide.T -> BioAmberDark
+    Nucleotide.X -> BioVioletDark
+    Nucleotide.U -> BioMagentaDark
 }
 
 fun ProteinElement.primaryColor(): Color = when (this) {
