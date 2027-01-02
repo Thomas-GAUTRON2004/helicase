@@ -71,7 +71,7 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          VERSION_CODE="${{ inputs.version_code || github.run_id }}"
+          VERSION_CODE="${{ inputs.version_code || github.run_number }}"
           VERSION_NAME="${{ inputs.version_name || format('1.2+build.{0}', github.run_number) }}"
           ./gradlew --no-daemon :app:assembleRelease \
             -PVERSION_CODE="$VERSION_CODE" \
@@ -80,7 +80,7 @@ jobs:
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: helicase-release-v${{ inputs.version_name || format('1.2+build.{0}', github.run_number) }}-${{ inputs.version_code || github.run_id }}
+          name: helicase-release-v${{ inputs.version_name || format('1.2+build.{0}', github.run_number) }}-${{ inputs.version_code || github.run_number }}
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 90
