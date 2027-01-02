@@ -4,6 +4,8 @@ import com.example.engine.DnaSimulator
 import com.example.model.GridPoint
 import com.example.model.LevelDefinition
 import com.example.model.LevelMode
+import com.example.model.Nucleotide
+import com.example.model.ProteinElement
 import com.example.model.TestCase
 import com.example.model.TileType
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,7 +13,7 @@ import kotlinx.coroutines.flow.update
 import java.util.UUID
 
 /**
- * Contrôleur dédié à l'éditeur de niveaux personnalisés (dimensions, ports IN/OUT, outils et cas de test).
+ * Contrôleur dédié à l'éditeur de niveaux personnalisés (dimensions, ports IN/OUT, outils, mode protéine et cas de test).
  */
 class EditorController(
     private val editorState: MutableStateFlow<EditorUiState>
@@ -40,7 +42,34 @@ class EditorController(
     fun updateTitle(v: String) = editorState.update { it.copy(title = v.take(40), feedbackMessage = null) }
     fun updateDescription(v: String) = editorState.update { it.copy(description = v.take(240), feedbackMessage = null) }
     fun updateHint(v: String) = editorState.update { it.copy(hint = v.take(180), feedbackMessage = null) }
-    fun updateMode(mode: LevelMode) = editorState.update { it.copy(mode = mode, feedbackMessage = null) }
+
+    fun updateMode(mode: LevelMode) {
+        editorState.update { s ->
+            val nextTools = if (mode == LevelMode.PROTEIN && s.allowedTools.none { it.isProteinWriter }) {
+                s.allowedTools + TileType.proteinWriterTools
+            } else {
+                s.allowedTools
+            }
+            val nextTests = when (mode) {
+                LevelMode.FILTER -> s.tests.map { it.copy(expectedOutput = null) }
+                LevelMode.TRANSFORM -> s.tests.map { tc ->
+                    val cleanedOut = tc.expectedOutput?.let { Nucleotide.parseTape(it) }.orEmpty()
+                    tc.copy(expectedOutput = cleanedOut)
+                }
+                LevelMode.PROTEIN -> s.tests.map { tc ->
+                    val cleanedOut = tc.expectedOutput?.let { ProteinElement.parseChain(it) }.orEmpty()
+                    tc.copy(expectedOutput = cleanedOut)
+                }
+            }
+            s.copy(
+                mode = mode,
+                allowedTools = nextTools,
+                tests = nextTests,
+                feedbackMessage = null
+            )
+        }
+    }
+
     fun setMovingPort(port: String) = editorState.update { it.copy(movingPort = port) }
 
     fun resizeGrid(deltaW: Int, deltaH: Int) {
@@ -73,12 +102,26 @@ class EditorController(
     }
 
     fun addTestCase(input: String, expectAccept: Boolean, expectedOutput: String?) {
-        val clean = input.uppercase().filter { it in "CAGT" }.take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)
+        val currentMode = editorState.value.mode
+        val cleanInput = Nucleotide.parseTape(input).take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)
+        val cleanExpected = when (currentMode) {
+            LevelMode.FILTER -> null
+            LevelMode.TRANSFORM -> expectedOutput?.let {
+                Nucleotide.parseTape(it).take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)
+            }.orEmpty()
+            LevelMode.PROTEIN -> expectedOutput?.let {
+                ProteinElement.parseChain(it).take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)
+            }.orEmpty()
+        }
         val tc = TestCase(
             id = "utc_${UUID.randomUUID().toString().take(6)}",
-            input = clean,
-            expectAccept = expectAccept,
-            expectedOutput = expectedOutput?.uppercase()?.filter { it in "CAGT" }?.take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)
+            input = cleanInput,
+            expectAccept = if (currentMode == LevelMode.TRANSFORM || currentMode == LevelMode.PROTEIN) {
+                expectAccept
+            } else {
+                expectAccept
+            },
+            expectedOutput = if (expectAccept) cleanExpected else null
         )
         editorState.update { it.copy(tests = it.tests + tc, feedbackMessage = null) }
     }
@@ -95,14 +138,45 @@ class EditorController(
             TileType.WRITER_G in s.allowedTools ||
             TileType.WRITER_T in s.allowedTools
         val alphabet = if (useGT) "CAGT" else "CA"
+        val enabledProteins = s.allowedTools
+            .mapNotNull { it.proteinElement }
+            .ifEmpty { listOf(ProteinElement.M, ProteinElement.K, ProteinElement.L, ProteinElement.S) }
+
         val generated = listOf("", "C", "A", "CA", "CAA", "AC").mapIndexed { idx, base ->
             val randInput = if (idx < 4) base else (1..(3 + idx % 3)).map { alphabet.random() }.joinToString("")
-            TestCase(
-                id = "auto_${UUID.randomUUID().toString().take(6)}",
-                input = randInput,
-                expectAccept = idx % 2 == 0,
-                expectedOutput = if (s.mode == LevelMode.TRANSFORM) randInput else null
-            )
+            when (s.mode) {
+                LevelMode.FILTER -> TestCase(
+                    id = "auto_${UUID.randomUUID().toString().take(6)}",
+                    input = randInput,
+                    expectAccept = idx % 2 == 0,
+                    expectedOutput = null
+                )
+                LevelMode.TRANSFORM -> TestCase(
+                    id = "auto_${UUID.randomUUID().toString().take(6)}",
+                    input = randInput,
+                    expectAccept = true,
+                    expectedOutput = randInput
+                )
+                LevelMode.PROTEIN -> {
+                    val protOut = if (randInput.isEmpty()) "" else {
+                        randInput.map { ch ->
+                            val slot = when (ch) {
+                                'C' -> 0
+                                'A' -> 1
+                                'G' -> 2
+                                else -> 3
+                            }
+                            enabledProteins[slot % enabledProteins.size].code
+                        }.joinToString("")
+                    }
+                    TestCase(
+                        id = "auto_${UUID.randomUUID().toString().take(6)}",
+                        input = randInput,
+                        expectAccept = true,
+                        expectedOutput = protOut
+                    )
+                }
+            }
         }
         editorState.update { it.copy(tests = generated, feedbackMessage = "6 tests générés automatiquement.") }
     }

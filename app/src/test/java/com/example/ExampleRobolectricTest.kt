@@ -298,4 +298,39 @@ class ExampleRobolectricTest {
         val oversized = "A".repeat(ShareCodec.MAX_IMPORT_LENGTH + 10)
         assertTrue(vm.importIntoSimulator(oversized).isFailure)
     }
+
+    @Test
+    fun `editor supports protein mode protein writers and Room persistence`() = runBlocking {
+        val vm = HelicaseViewModel(app)
+        vm.startNewCustomLevel()
+        vm.updateEditorTitle("Synthèse Perso")
+        vm.updateEditorMode(LevelMode.PROTEIN)
+
+        val editorWithMode = vm.editorState.value
+        assertEquals(LevelMode.PROTEIN, editorWithMode.mode)
+        assertTrue(TileType.WRITER_M in editorWithMode.allowedTools)
+        assertTrue(TileType.WRITER_Z in editorWithMode.allowedTools)
+
+        vm.addEditorTestCase("CGAT", expectAccept = true, expectedOutput = "MKZ")
+        val addedTest = vm.editorState.value.tests.last()
+        assertEquals("CGAT", addedTest.input)
+        assertEquals("MKZ", addedTest.expectedOutput)
+
+        vm.autoGenerateEditorTests()
+        val autoTests = vm.editorState.value.tests
+        assertEquals(6, autoTests.size)
+        assertTrue(autoTests.all { it.expectedOutput != null })
+
+        val levelDef = vm.editorState.value.toLevelDefinition()
+        assertEquals(LevelMode.PROTEIN, levelDef.mode)
+        repository.saveCustomLevel(levelDef)
+        val loaded = repository.getCustomLevelById(levelDef.id)
+        assertNotNull(loaded)
+        assertEquals(LevelMode.PROTEIN, loaded?.mode)
+        assertEquals("Personnalisé • Protéine", loaded?.subtitle)
+        assertEquals(
+            levelDef.tests.map { it.input to it.expectedOutput },
+            loaded?.tests?.map { it.input to it.expectedOutput }
+        )
+    }
 }

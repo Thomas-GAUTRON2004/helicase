@@ -49,6 +49,13 @@
     <string name="control_stop">Arrêter</string>
     <string name="control_rotate">Pivoter 90°</string>
     <string name="control_mirror">Inverser branches</string>
+    <string name="control_mirror_mode">Mode miroir sur trieurs</string>
+    <string name="control_mirror_selected">Miroir</string>
+    <string name="control_deselect">Fermer</string>
+    <string name="control_zoom_in">Zoom avant</string>
+    <string name="control_zoom_out">Zoom arrière</string>
+    <string name="control_zoom_reset">Réinitialiser le zoom</string>
+    <string name="control_pan_mode">Déplacer la grille</string>
     <string name="control_backspace">Effacer une base</string>
 
     <!-- Batch Results Sheet -->
@@ -83,9 +90,13 @@
     <string name="tools_hint_solution_label">SOLUTION · %1$d PIÈCES</string>
     <string name="tools_hint_solution_title">Indice %1$d · Solution (%2$d pièces)</string>
 
-    <!-- Protein Synthesis Mode -->
+    <!-- Protein Synthesis Mode & Editor -->
     <string name="tools_protein_legend">Éléments protéiques</string>
     <string name="examples_col_protein">Protéine</string>
     <string name="sim_protein_n">N</string>
     <string name="sim_protein_c">C</string>
+    <string name="editor_mode_filter">Filtre</string>
+    <string name="editor_mode_transform">Transfo</string>
+    <string name="editor_mode_protein">Protéine</string>
+    <string name="editor_protein_out_tag">PROT</string>
 </resources>

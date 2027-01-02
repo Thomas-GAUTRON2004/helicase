@@ -131,25 +131,68 @@ class DnaSimulatorTest {
     }
 
     @Test
-    fun autoOrientAdjacentNodes_flipsUnfedJunctionToMatchIncomingBelt() {
+    fun autoOrientAdjacentNodes_doesNotReorientBranchButOrientsWriter() {
         val level = ClassicManufactoriaLevels.all[0] // 7x7
 
-        // Junction defaulted to SOUTH, then upward belt placed directly below -> flips to NORTH
-        val board = mutableMapOf(
+        // Branch defaulted to SOUTH, then upward belt placed directly below -> must stay SOUTH
+        val branchBoard = mutableMapOf(
             GridPoint(3, 3) to GridCell(TileType.BRANCH_CA, Direction.SOUTH),
             GridPoint(3, 4) to GridCell(TileType.BELT, Direction.NORTH)
         )
-        DnaSimulator.autoOrientAdjacentNodes(board, level, GridPoint(3, 4), Direction.NORTH)
-        assertEquals(Direction.NORTH, board[GridPoint(3, 3)]?.direction)
+        DnaSimulator.autoOrientAdjacentNodes(branchBoard, level, GridPoint(3, 4), Direction.NORTH)
+        assertEquals(Direction.SOUTH, branchBoard[GridPoint(3, 3)]?.direction)
 
-        // Junction already fed from NORTH going SOUTH should NOT be flipped by a belt from below
-        val fedBoard = mutableMapOf(
-            GridPoint(3, 2) to GridCell(TileType.BELT, Direction.SOUTH),
-            GridPoint(3, 3) to GridCell(TileType.BRANCH_CA, Direction.SOUTH),
+        // Writer defaulted to SOUTH, then upward belt placed directly below -> flips to NORTH
+        val writerBoard = mutableMapOf(
+            GridPoint(3, 3) to GridCell(TileType.WRITER_C, Direction.SOUTH),
             GridPoint(3, 4) to GridCell(TileType.BELT, Direction.NORTH)
         )
-        DnaSimulator.autoOrientAdjacentNodes(fedBoard, level, GridPoint(3, 4), Direction.NORTH)
-        assertEquals(Direction.SOUTH, fedBoard[GridPoint(3, 3)]?.direction)
+        DnaSimulator.autoOrientAdjacentNodes(writerBoard, level, GridPoint(3, 4), Direction.NORTH)
+        assertEquals(Direction.NORTH, writerBoard[GridPoint(3, 3)]?.direction)
+    }
+
+    @Test
+    fun boardEditController_preservesBranchOrientationOnIncomingBeltAndSupportsMirror() {
+        val level = ClassicManufactoriaLevels.all[1] // Robocoffee (7x7)
+        val stateFlow = kotlinx.coroutines.flow.MutableStateFlow(
+            com.example.ui.SimulatorUiState(level = level)
+        )
+        val controller = com.example.ui.BoardEditController(
+            simState = stateFlow,
+            onStopPlayback = {},
+            onPersistDraft = { _, _ -> }
+        )
+
+        // Place BRANCH_CA facing EAST
+        controller.selectTool(TileType.BRANCH_CA)
+        controller.rotateTool() // SOUTH -> WEST
+        controller.rotateTool() // WEST -> NORTH
+        controller.rotateTool() // NORTH -> EAST
+        val branchPt = GridPoint(3, 2)
+        controller.onCellTap(branchPt)
+        assertEquals(Direction.EAST, stateFlow.value.board[branchPt]?.direction)
+        assertEquals(false, stateFlow.value.board[branchPt]?.mirrored)
+        assertEquals(branchPt, stateFlow.value.selectedCell)
+
+        // Drag belt from entry (3,0) -> (3,1) -> (3,2) into branch: branch must stay intact & EAST
+        controller.selectTool(TileType.BELT)
+        controller.onBeltDrag(GridPoint(3, 0), GridPoint(3, 1), Direction.SOUTH)
+        controller.onBeltDrag(GridPoint(3, 1), branchPt, Direction.SOUTH)
+        assertEquals(TileType.BRANCH_CA, stateFlow.value.board[branchPt]?.type)
+        assertEquals(Direction.EAST, stateFlow.value.board[branchPt]?.direction)
+
+        // Mirror placed branch via mirrorCell -> flips mirrored flag while keeping EAST direction
+        controller.mirrorCell(branchPt)
+        assertEquals(Direction.EAST, stateFlow.value.board[branchPt]?.direction)
+        assertEquals(true, stateFlow.value.board[branchPt]?.mirrored)
+
+        // Mirror mode tap toggles it back and undo restores previous mirrored state
+        controller.toggleMirrorMode()
+        assertTrue(stateFlow.value.isMirrorMode)
+        controller.onCellTap(branchPt)
+        assertEquals(false, stateFlow.value.board[branchPt]?.mirrored)
+        controller.undo()
+        assertEquals(true, stateFlow.value.board[branchPt]?.mirrored)
     }
 
     @Test

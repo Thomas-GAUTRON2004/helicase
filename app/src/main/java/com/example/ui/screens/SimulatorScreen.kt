@@ -29,6 +29,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.RotateRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -78,8 +82,11 @@ import com.example.ui.components.RunHud
 import com.example.ui.components.ToolPaletteBar
 import com.example.ui.components.highlightBasesInText
 import com.example.ui.theme.AbyssBackground
+import com.example.ui.theme.BioCoral
+import com.example.ui.theme.BioCyan
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LabBorder
+import com.example.ui.theme.LabBorderSoft
 import com.example.ui.theme.LabSurface
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -102,6 +109,10 @@ fun SimulatorScreen(
     onSelectTool: (TileType) -> Unit,
     onRotate: () -> Unit,
     onToggleMirror: () -> Unit,
+    onToggleMirrorMode: () -> Unit = {},
+    onMirrorCell: (GridPoint) -> Unit = {},
+    onRotateCell: (GridPoint) -> Unit = {},
+    onClearSelectedCell: () -> Unit = {},
     onCellTap: (GridPoint) -> Unit,
     onBeltDrag: (GridPoint?, GridPoint, Direction) -> Unit,
     onDropToolAt: (TileType, GridPoint) -> Unit = { _, _ -> },
@@ -127,6 +138,7 @@ fun SimulatorScreen(
     var showToolsSheet by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var panModeActive by remember(state.level.id) { mutableStateOf(false) }
     val revealedHintsByLevel = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
 
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -136,7 +148,10 @@ fun SimulatorScreen(
     val activeDrag = dragController.active
     val dragPreviewCell = dragController.previewCellFor(state.level, state.board)
     androidx.compose.runtime.LaunchedEffect(state.isPlaying) {
-        if (state.isPlaying) dragController.cancel()
+        if (state.isPlaying) {
+            dragController.cancel()
+            panModeActive = false
+        }
     }
 
     fun finishDrag() {
@@ -252,7 +267,7 @@ fun SimulatorScreen(
             }
         }
 
-        // Generous Board Slab with glowing animated Run trail
+        // Generous Board Slab with glowing animated Run trail + Zoom/Pan + Selected Branch Pill
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -260,6 +275,7 @@ fun SimulatorScreen(
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center
         ) {
+            val activeSelectedPoint = if (!state.isPlaying) state.selectedCell else null
             DnaBoardCanvas(
                 level = state.level,
                 board = state.board,
@@ -274,11 +290,19 @@ fun SimulatorScreen(
                 previewPaths = state.previewPaths,
                 showPreviewPaths = state.showPreviewPaths,
                 focusedPreviewIndex = state.focusedPreviewIndex,
+                selectedCell = activeSelectedPoint,
+                zoomEnabled = true,
+                panModeActive = panModeActive,
+                onTogglePanMode = { panModeActive = !panModeActive },
                 dragHoverCell = activeDrag?.hoveredCell,
                 dragPreviewCell = dragPreviewCell,
                 dragSourceCell = (activeDrag?.origin as? DragOrigin.Board)?.from,
                 dragLockedTarget = activeDrag?.isLockedTarget == true,
                 onBoardBoundsChanged = { rect -> dragController.boardBoundsInRoot = rect },
+                onBoardLayoutBoundsChanged = { fullRect, viewportRect ->
+                    dragController.boardBoundsInRoot = fullRect
+                    dragController.visibleViewportBoundsInRoot = viewportRect
+                },
                 onBoardCellDragStart = { from, cell, rootPos ->
                     dragController.startFromBoard(from, cell, rootPos, state.level)
                 },
@@ -295,10 +319,98 @@ fun SimulatorScreen(
                     dragController.updatePointer(rootPos, state.level)
                 },
                 onBoardDragEnd = ::finishDrag,
+                onBoardDragCancel = { dragController.cancel() },
                 onCellTap = onCellTap,
                 onBeltDrag = onBeltDrag,
                 modifier = Modifier.fillMaxSize()
             )
+
+            val selectedBranch = activeSelectedPoint?.let { pt ->
+                state.board[pt]?.takeIf { it.type.supportsMirror }?.let { pt to it }
+            }
+            if (selectedBranch != null) {
+                val (pt, cell) = selectedBranch
+                val pairLabel = when (cell.type) {
+                    TileType.BRANCH_CA -> "C/A"
+                    TileType.BRANCH_GT -> "G/T"
+                    else -> "X/U"
+                }
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp)
+                        .clip(CircleShape)
+                        .background(LabSurface.copy(alpha = 0.92f))
+                        .border(1.dp, LabBorderSoft, CircleShape)
+                        .padding(start = 12.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = pairLabel,
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        color = BioCyan
+                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .clickable { onRotateCell(pt) }
+                            .padding(8.dp)
+                            .testTag("selected_cell_rotate_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.RotateRight,
+                            contentDescription = stringResource(R.string.control_rotate),
+                            tint = TextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .background(if (cell.mirrored) BioCoral.copy(alpha = 0.22f) else Color.Transparent)
+                            .clickable { onMirrorCell(pt) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .testTag("selected_cell_mirror_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Flip,
+                            contentDescription = stringResource(R.string.control_mirror),
+                            tint = if (cell.mirrored) BioCoral else TextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.control_mirror_selected),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (cell.mirrored) BioCoral else TextPrimary
+                        )
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .clickable { onClearSelectedCell() }
+                            .padding(8.dp)
+                            .testTag("selected_cell_close_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.control_deselect),
+                            tint = TextMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
         }
 
         // Bottom Controls: smoothly swaps to the sleek RunningAssayPanel while animating OR inspecting first failure!
@@ -406,10 +518,14 @@ fun SimulatorScreen(
                         currentDirection = state.currentDirection,
                         currentMirrored = state.currentMirrored,
                         draggingTool = (activeDrag?.origin as? DragOrigin.Palette)?.tool,
-                        onSelectTool = onSelectTool,
+                        onSelectTool = { tool ->
+                            panModeActive = false
+                            onSelectTool(tool)
+                        },
                         onRotate = onRotate,
                         onToggleMirror = onToggleMirror,
                         onToolDragStart = { tool, rootPos ->
+                            panModeActive = false
                             dragController.startFromPalette(
                                 tool = tool,
                                 direction = state.currentDirection,
@@ -431,9 +547,16 @@ fun SimulatorScreen(
                         canUndo = state.canUndo,
                         canRedo = state.canRedo,
                         eraserActive = state.selectedTool == TileType.EMPTY,
+                        showMirrorMode = state.level.allowedTools.any { it.supportsMirror },
+                        mirrorModeActive = state.isMirrorMode,
+                        onToggleMirrorMode = {
+                            panModeActive = false
+                            onToggleMirrorMode()
+                        },
                         onUndo = onUndo,
                         onRedo = onRedo,
                         onToggleEraser = {
+                            panModeActive = false
                             if (state.selectedTool == TileType.EMPTY) onSelectTool(TileType.BELT)
                             else onSelectTool(TileType.EMPTY)
                         },

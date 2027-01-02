@@ -64,6 +64,7 @@ class BoardDragController {
         private set
 
     var boardBoundsInRoot by mutableStateOf<Rect?>(null)
+    var visibleViewportBoundsInRoot by mutableStateOf<Rect?>(null)
     var liftOffsetPx by mutableStateOf(0f)
 
     fun startFromPalette(
@@ -144,8 +145,9 @@ class BoardDragController {
     private fun cellAt(pointerInRoot: Offset, level: LevelDefinition): GridPoint? {
         val rect = boardBoundsInRoot ?: return null
         if (rect.width <= 0f || rect.height <= 0f) return null
+        val viewport = visibleViewportBoundsInRoot ?: rect
         val anchor = Offset(pointerInRoot.x, pointerInRoot.y - liftOffsetPx)
-        if (!rect.contains(anchor)) return null
+        if (!viewport.contains(anchor) || !rect.contains(anchor)) return null
         val gx = (((anchor.x - rect.left) / rect.width) * level.width).toInt()
             .coerceIn(0, level.width - 1)
         val gy = (((anchor.y - rect.top) / rect.height) * level.height).toInt()

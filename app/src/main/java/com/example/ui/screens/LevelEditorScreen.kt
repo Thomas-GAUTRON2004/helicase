@@ -53,9 +53,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.engine.DnaSimulator
 import com.example.model.GridPoint
 import com.example.model.LevelDefinition
@@ -67,6 +69,9 @@ import com.example.ui.components.DnaTapeRibbon
 import com.example.ui.components.ExportCodeDialog
 import com.example.ui.components.GeometricTilePreview
 import com.example.ui.components.NucleotideKeyboard
+import com.example.ui.components.ProteinChainRibbon
+import com.example.ui.components.ProteinKeyboard
+import com.example.ui.components.primaryColor
 import com.example.ui.theme.AbyssBackground
 import com.example.ui.theme.BioAmber
 import com.example.ui.theme.BioCoral
@@ -200,16 +205,38 @@ fun LevelEditorScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PillOption(
-                            label = "Filtre",
+                            label = stringResource(R.string.editor_mode_filter),
                             selected = state.mode == LevelMode.FILTER,
-                            onClick = { onModeChange(LevelMode.FILTER) },
-                            modifier = Modifier.weight(1f)
+                            onClick = {
+                                editingOutputField = false
+                                onModeChange(LevelMode.FILTER)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("editor_mode_filter")
                         )
                         PillOption(
-                            label = "Transfo",
+                            label = stringResource(R.string.editor_mode_transform),
                             selected = state.mode == LevelMode.TRANSFORM,
-                            onClick = { onModeChange(LevelMode.TRANSFORM) },
-                            modifier = Modifier.weight(1f)
+                            onClick = {
+                                draftExpectedOutput = ""
+                                onModeChange(LevelMode.TRANSFORM)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("editor_mode_transform")
+                        )
+                        PillOption(
+                            label = stringResource(R.string.editor_mode_protein),
+                            selected = state.mode == LevelMode.PROTEIN,
+                            onClick = {
+                                draftExpectedOutput = ""
+                                draftAccept = true
+                                onModeChange(LevelMode.PROTEIN)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("editor_mode_protein")
                         )
                     }
                 }
@@ -260,7 +287,7 @@ fun LevelEditorScreen(
                     }
                 }
 
-                // Visual Tool Toggles Card (no text chips!)
+                // Visual Tool Toggles Card (DNA tools + Protein writer tools when in Protein mode)
                 EditorCard {
                     val toggleable = listOf(
                         TileType.BRIDGE,
@@ -294,6 +321,59 @@ fun LevelEditorScreen(
                                     .alpha(if (enabled) 1f else 0.35f)
                             ) {
                                 GeometricTilePreview(type = tool, modifier = Modifier.size(38.dp))
+                            }
+                        }
+                    }
+
+                    if (state.mode == LevelMode.PROTEIN) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.tools_protein_legend),
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextSecondary
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TileType.proteinWriterTools.forEach { tool ->
+                                val enabled = tool in state.allowedTools
+                                val proteinEl = tool.proteinElement!!
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(54.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (enabled) LabSurfaceElevated else Color(0xFF191C22))
+                                        .border(
+                                            width = if (enabled) 1.5.dp else 1.dp,
+                                            color = if (enabled) proteinEl.primaryColor().copy(alpha = 0.7f) else LabBorder,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable { onToggleTool(tool) }
+                                        .alpha(if (enabled) 1f else 0.35f)
+                                        .testTag("editor_tool_${tool.name.lowercase()}")
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        GeometricTilePreview(type = tool, modifier = Modifier.size(28.dp))
+                                        Text(
+                                            text = proteinEl.label,
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = if (proteinEl.isBond) 9.sp else 11.sp,
+                                            color = proteinEl.primaryColor(),
+                                            lineHeight = 11.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -353,33 +433,7 @@ fun LevelEditorScreen(
                         )
                     }
 
-                    if (state.mode == LevelMode.TRANSFORM) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(LabSurfaceElevated)
-                                .border(
-                                    width = if (editingOutputField) 1.5.dp else 1.dp,
-                                    color = if (editingOutputField) BioAmber else LabBorder,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .clickable { editingOutputField = true }
-                                .padding(horizontal = 10.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("OUT", fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BioAmber)
-                            DnaTapeRibbon(
-                                tape = draftExpectedOutput,
-                                beadSize = 20.dp,
-                                solid = true,
-                                dashedEmpty = true,
-                                emptyLabel = "vide",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    } else {
+                    if (state.mode == LevelMode.FILTER || state.mode == LevelMode.PROTEIN) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -408,7 +462,10 @@ fun LevelEditorScreen(
                                     .clip(CircleShape)
                                     .background(if (!draftAccept) Color(0xFF36222B) else LabSurfaceElevated)
                                     .border(1.dp, if (!draftAccept) StatusRejected else LabBorder, CircleShape)
-                                    .clickable { draftAccept = false }
+                                    .clickable {
+                                        draftAccept = false
+                                        editingOutputField = false
+                                    }
                             ) {
                                 Icon(Icons.Outlined.Close, contentDescription = null, tint = if (!draftAccept) StatusRejected else TextMuted, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
@@ -417,26 +474,101 @@ fun LevelEditorScreen(
                         }
                     }
 
-                    NucleotideKeyboard(
-                        onAppend = { base ->
-                            if (editingOutputField && state.mode == LevelMode.TRANSFORM) {
-                                draftExpectedOutput = (draftExpectedOutput + base.code).take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)
-                            } else {
-                                draftInput = (draftInput + base.code).take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)
-                            }
-                        },
-                        onBackspace = {
-                            if (editingOutputField && state.mode == LevelMode.TRANSFORM) {
-                                draftExpectedOutput = draftExpectedOutput.dropLast(1)
-                            } else {
-                                draftInput = draftInput.dropLast(1)
-                            }
-                        },
-                        onClear = {
-                            if (editingOutputField && state.mode == LevelMode.TRANSFORM) draftExpectedOutput = ""
-                            else draftInput = ""
+                    if (state.mode == LevelMode.TRANSFORM) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(LabSurfaceElevated)
+                                .border(
+                                    width = if (editingOutputField) 1.5.dp else 1.dp,
+                                    color = if (editingOutputField) BioAmber else LabBorder,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable { editingOutputField = true }
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("OUT", fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BioAmber)
+                            DnaTapeRibbon(
+                                tape = draftExpectedOutput,
+                                beadSize = 20.dp,
+                                solid = true,
+                                dashedEmpty = true,
+                                emptyLabel = "vide",
+                                modifier = Modifier.weight(1f)
+                            )
                         }
-                    )
+                    } else if (state.mode == LevelMode.PROTEIN && draftAccept) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(LabSurfaceElevated)
+                                .border(
+                                    width = if (editingOutputField) 1.5.dp else 1.dp,
+                                    color = if (editingOutputField) BioAmber else LabBorder,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable { editingOutputField = true }
+                                .padding(horizontal = 10.dp, vertical = 9.dp)
+                                .testTag("editor_protein_output_field"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.editor_protein_out_tag),
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BioAmber
+                            )
+                            ProteinChainRibbon(
+                                chain = draftExpectedOutput,
+                                beadSize = 20.dp,
+                                solid = true,
+                                dashedEmpty = true,
+                                emptyLabel = "vide",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    if (state.mode == LevelMode.PROTEIN && editingOutputField && draftAccept) {
+                        ProteinKeyboard(
+                            onAppend = { el ->
+                                draftExpectedOutput = (draftExpectedOutput + el.code).take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)
+                            },
+                            onBackspace = {
+                                draftExpectedOutput = draftExpectedOutput.dropLast(1)
+                            },
+                            onClear = {
+                                draftExpectedOutput = ""
+                            }
+                        )
+                    } else {
+                        NucleotideKeyboard(
+                            onAppend = { base ->
+                                if (editingOutputField && state.mode == LevelMode.TRANSFORM) {
+                                    draftExpectedOutput = (draftExpectedOutput + base.code).take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)
+                                } else {
+                                    draftInput = (draftInput + base.code).take(DnaSimulator.MAX_EDITOR_TEST_LENGTH)
+                                }
+                            },
+                            onBackspace = {
+                                if (editingOutputField && state.mode == LevelMode.TRANSFORM) {
+                                    draftExpectedOutput = draftExpectedOutput.dropLast(1)
+                                } else {
+                                    draftInput = draftInput.dropLast(1)
+                                }
+                            },
+                            onClear = {
+                                if (editingOutputField && state.mode == LevelMode.TRANSFORM) draftExpectedOutput = ""
+                                else draftInput = ""
+                            }
+                        )
+                    }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -447,11 +579,13 @@ fun LevelEditorScreen(
                             .clip(CircleShape)
                             .background(PrimaryPillWhite)
                             .clickable {
-                                onAddTestCase(
-                                    draftInput,
-                                    if (state.mode == LevelMode.FILTER) draftAccept else true,
-                                    if (state.mode == LevelMode.TRANSFORM) draftExpectedOutput else null
-                                )
+                                val expectAccept = if (state.mode == LevelMode.TRANSFORM) true else draftAccept
+                                val outVal = when {
+                                    state.mode == LevelMode.TRANSFORM -> draftExpectedOutput
+                                    state.mode == LevelMode.PROTEIN && draftAccept -> draftExpectedOutput
+                                    else -> null
+                                }
+                                onAddTestCase(draftInput, expectAccept, outVal)
                                 draftInput = ""
                                 draftExpectedOutput = ""
                             }
@@ -480,18 +614,46 @@ fun LevelEditorScreen(
                                 emptyLabel = "vide",
                                 modifier = Modifier.weight(1f)
                             )
-                            val badgeText = if (state.mode == LevelMode.TRANSFORM) {
-                                "→ ${DnaSimulator.formatTape(tc.expectedOutput.orEmpty())}"
-                            } else if (tc.expectAccept) "✓" else "×"
-                            val badgeColor = if (state.mode == LevelMode.TRANSFORM) BioAmber
-                            else if (tc.expectAccept) StatusAccepted else StatusRejected
-                            Text(
-                                text = badgeText,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = badgeColor
-                            )
+                            when {
+                                state.mode == LevelMode.TRANSFORM -> {
+                                    Text(
+                                        text = "→ ${DnaSimulator.formatTape(tc.expectedOutput.orEmpty())}",
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = BioAmber
+                                    )
+                                }
+                                state.mode == LevelMode.PROTEIN && tc.expectAccept -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "→",
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = BioAmber
+                                        )
+                                        ProteinChainRibbon(
+                                            chain = tc.expectedOutput.orEmpty(),
+                                            beadSize = 18.dp,
+                                            solid = true,
+                                            emptyLabel = "∅"
+                                        )
+                                    }
+                                }
+                                else -> {
+                                    Text(
+                                        text = if (tc.expectAccept) "✓" else "×",
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = if (tc.expectAccept) StatusAccepted else StatusRejected
+                                    )
+                                }
+                            }
                             IconButton(onClick = { onRemoveTestCase(tc.id) }) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = "Supprimer", tint = BioCoral, modifier = Modifier.size(18.dp))
                             }

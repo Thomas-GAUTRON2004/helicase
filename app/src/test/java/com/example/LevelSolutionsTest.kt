@@ -15,8 +15,6 @@ class LevelSolutionsTest {
         assertTrue("No solutions published", entries.isNotEmpty())
         val missingLevels = CampaignLevels.all.map { it.id }.filter { it !in entries }
         assertTrue("Missing solutions for levels: $missingLevels", missingLevels.isEmpty())
-        val missingLevels = CampaignLevels.all.map { it.id }.filter { it !in entries }
-        assertTrue("Missing solutions for levels: $missingLevels", missingLevels.isEmpty())
 
         val failures = mutableListOf<String>()
         for ((levelId, board) in entries) {

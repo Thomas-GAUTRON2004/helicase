@@ -46,6 +46,8 @@ data class SimulatorUiState(
     val runDots: List<Boolean?> = emptyList(),
     val isRunTapeMasked: Boolean = false,
     val failedCaseResult: TestCaseResult? = null,
+    val isMirrorMode: Boolean = false,
+    val selectedCell: GridPoint? = null,
     val showPreviewPaths: Boolean = false,
     val focusedPreviewIndex: Int? = null,
     val previewPaths: List<PreviewPathTrace> = emptyList()
@@ -83,7 +85,11 @@ data class EditorUiState(
     fun toLevelDefinition(): LevelDefinition = LevelDefinition(
         id = id,
         title = title.ifBlank { "Nouveau contrat ADN" },
-        subtitle = if (mode == LevelMode.FILTER) "Personnalisé • Filtre" else "Personnalisé • Transform.",
+        subtitle = when (mode) {
+            LevelMode.FILTER -> "Personnalisé • Filtre"
+            LevelMode.TRANSFORM -> "Personnalisé • Transform."
+            LevelMode.PROTEIN -> "Personnalisé • Protéine"
+        },
         description = description.ifBlank { "Validez chaque brin selon vos règles de séquençage." },
         hint = hint,
         width = width,

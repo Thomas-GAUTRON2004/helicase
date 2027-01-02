@@ -94,15 +94,15 @@ class HelicaseRepository(
                 title = level.title.ifBlank { "Niveau sans titre" },
                 description = level.description,
                 hint = level.hint,
-                width = level.width.coerceIn(5, 13),
-                height = level.height.coerceIn(5, 13),
+                width = level.width.coerceIn(5, 15),
+                height = level.height.coerceIn(5, 15),
                 entryX = level.entry.x,
                 entryY = level.entry.y,
                 exitX = level.exit.x,
                 exitY = level.exit.y,
                 modeName = level.mode.name,
                 allowedToolsCsv = level.allowedTools.joinToString(",") { it.shortCode },
-                testsJson = ShareCodec.encodeTestsJson(level.tests),
+                testsJson = ShareCodec.encodeTestsJson(level.tests, level.mode == LevelMode.PROTEIN),
                 starterBoardData = boardEncoded,
                 updatedAt = System.currentTimeMillis()
             )
@@ -123,11 +123,16 @@ class HelicaseRepository(
             .toSet()
             .ifEmpty { TileType.entries.toSet() } + TileType.EMPTY + TileType.BELT
         val mode = runCatching { LevelMode.valueOf(modeName) }.getOrDefault(LevelMode.FILTER)
-        val tests = ShareCodec.decodeTestsJson(testsJson)
+        val tests = ShareCodec.decodeTestsJson(testsJson, isProteinMode = mode == LevelMode.PROTEIN)
+        val subtitle = when (mode) {
+            LevelMode.FILTER -> "Personnalisé • Filtre"
+            LevelMode.TRANSFORM -> "Personnalisé • Transform."
+            LevelMode.PROTEIN -> "Personnalisé • Protéine"
+        }
         return LevelDefinition(
             id = id,
             title = title,
-            subtitle = if (mode == LevelMode.FILTER) "Personnalisé • Filtre" else "Personnalisé • Transform.",
+            subtitle = subtitle,
             description = description,
             hint = hint,
             width = width,

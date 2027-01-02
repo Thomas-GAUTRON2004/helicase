@@ -146,7 +146,7 @@ private fun DrawScope.drawCurvedDotStream(
     unit: Float,
     phase: Float
 ) {
-    val dotR = (unit * 0.03f).coerceIn(1.8f, 3.6f)
+    val dotR = (unit * 0.03f).coerceIn(0.6f, 3.6f)
     val count = 4
     for (i in 0 until count) {
         val t = (phase + i.toFloat() / count) % 1f
@@ -164,7 +164,7 @@ internal fun DrawScope.drawDotStream(
     phase: Float,
     count: Int = 3
 ) {
-    val dotR = (unit * 0.03f).coerceIn(1.8f, 3.6f)
+    val dotR = (unit * 0.03f).coerceIn(0.6f, 3.6f)
     for (i in 0 until count) {
         val t = (phase + i.toFloat() / count) % 1f
         val x = start.x + (end.x - start.x) * t

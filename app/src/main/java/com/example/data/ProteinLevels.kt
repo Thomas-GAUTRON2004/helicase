@@ -319,7 +319,7 @@ object ProteinLevels {
             title = "Code Ribosome",
             subtitle = "6 acides aminés",
             description = "ATG→M, C→P, G→L, AA→K, TT→F, TG→W.",
-            width = 29, height = 20, entry = GridPoint(14, 0), exit = GridPoint(14, 19),
+            width = 11, height = 11, entry = GridPoint(5, 0), exit = GridPoint(5, 10),
             mode = LevelMode.PROTEIN,
             allowedTools = tools(
                 TileType.BRANCH_CA, TileType.BRANCH_GT,

@@ -54,8 +54,10 @@ object DnaSimulator {
         }
 
     fun isAutoOrientableNode(type: TileType): Boolean =
-        type.isBranch ||
-            type.isWriter
+        type.isWriter
+
+    fun isPreservedNodeOnBeltDrag(type: TileType): Boolean =
+        type.isBranch || type.isWriter || type == TileType.BRIDGE
 
     fun incomingFlowDirections(
         pt: GridPoint,

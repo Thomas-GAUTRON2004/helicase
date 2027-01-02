@@ -53,6 +53,7 @@ import com.example.R
 import kotlin.math.abs
 import com.example.model.Direction
 import com.example.model.Nucleotide
+import com.example.model.ProteinElement
 import com.example.model.TileType
 import com.example.ui.theme.BioCoral
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -375,5 +376,115 @@ fun NucleotideKeyboard(
                 fontSize = 16.sp
             )
         }
+    }
+}
+
+@Composable
+fun ProteinKeyboard(
+    onAppend: (ProteinElement) -> Unit,
+    onBackspace: () -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val elements = ProteinElement.entries
+    val firstRow = elements.take(5)
+    val secondRow = elements.drop(5)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("editor_protein_keyboard"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            firstRow.forEach { element ->
+                ProteinKeyButton(
+                    element = element,
+                    onClick = { onAppend(element) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            secondRow.forEach { element ->
+                ProteinKeyButton(
+                    element = element,
+                    onClick = { onAppend(element) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(LabSurface)
+                    .border(1.dp, LabBorder, RoundedCornerShape(12.dp))
+                    .clickable { onBackspace() }
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Backspace,
+                    contentDescription = stringResource(R.string.control_backspace),
+                    tint = TextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(LabSurface)
+                    .border(1.dp, LabBorder, RoundedCornerShape(12.dp))
+                    .clickable { onClear() }
+            ) {
+                Text(
+                    text = "∅",
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = TextSecondary,
+                    fontSize = 16.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProteinKeyButton(
+    element: ProteinElement,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accent = element.primaryColor()
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .height(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(accent.copy(alpha = 0.16f))
+            .border(1.2.dp, accent, RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+            .testTag("protein_key_${element.code.lowercaseChar()}")
+    ) {
+        Text(
+            text = element.label,
+            fontFamily = JetBrainsMonoFontFamily,
+            fontWeight = FontWeight.Bold,
+            color = accent,
+            fontSize = if (element.isBond) 12.sp else 15.sp,
+            maxLines = 1
+        )
     }
 }

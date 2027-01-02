@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.outlined.Backspace
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Replay
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.AbyssBackground
+import com.example.ui.theme.BioCoral
 import com.example.ui.theme.BioCyan
 import com.example.ui.theme.BioCyanGlow
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -195,6 +197,9 @@ fun ControlDock(
     onToggleEraser: () -> Unit,
     onTest: () -> Unit,
     onExecute: () -> Unit,
+    showMirrorMode: Boolean = false,
+    mirrorModeActive: Boolean = false,
+    onToggleMirrorMode: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -225,14 +230,26 @@ fun ControlDock(
                     onClick = onRedo
                 )
             }
-            DockIconButton(
-                icon = Icons.Outlined.Backspace,
-                description = stringResource(R.string.control_erase),
-                active = eraserActive,
-                accent = StatusRejected,
-                onClick = onToggleEraser,
-                modifier = Modifier.testTag("tool_empty")
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (showMirrorMode) {
+                    DockIconButton(
+                        icon = Icons.Default.Flip,
+                        description = stringResource(R.string.control_mirror_mode),
+                        active = mirrorModeActive,
+                        accent = BioCoral,
+                        onClick = onToggleMirrorMode,
+                        modifier = Modifier.testTag("board_mirror_mode_button")
+                    )
+                }
+                DockIconButton(
+                    icon = Icons.Outlined.Backspace,
+                    description = stringResource(R.string.control_erase),
+                    active = eraserActive,
+                    accent = StatusRejected,
+                    onClick = onToggleEraser,
+                    modifier = Modifier.testTag("tool_empty")
+                )
+            }
         }
 
         Row(

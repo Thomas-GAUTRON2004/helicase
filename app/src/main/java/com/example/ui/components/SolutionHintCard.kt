@@ -179,10 +179,11 @@ fun SolutionHintSnapshotCard(
                         onCellTap = {},
                         onBeltDrag = { _, _, _ -> },
                         interactive = false,
+                        zoomEnabled = true,
                         canvasTestTag = "solution_hint_expanded_canvas",
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(boardAspect)
+                            .heightIn(min = 240.dp, max = 520.dp)
                     )
                 }
             }

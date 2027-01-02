@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Contrôleur dédié à l'édition de la grille (placement, glisser-déposer, orientation automatique,
- * pile d'annulation/rétablissement et calcul des aperçus de trajectoires).
+ * Contrôleur dédié à l'édition de la grille (placement, glisser-déposer, miroir, orientation automatique
+ * des écrivains uniquement, pile d'annulation/rétablissement et calcul des aperçus de trajectoires).
  */
 class BoardEditController(
     private val simState: MutableStateFlow<SimulatorUiState>,
@@ -34,7 +34,13 @@ class BoardEditController(
     }
 
     fun selectTool(tool: TileType) {
-        simState.update { it.copy(selectedTool = tool) }
+        simState.update {
+            it.copy(
+                selectedTool = tool,
+                isMirrorMode = false,
+                selectedCell = if (tool == TileType.EMPTY) null else it.selectedCell
+            )
+        }
     }
 
     fun rotateTool() {
@@ -45,16 +51,77 @@ class BoardEditController(
         simState.update { it.copy(currentMirrored = !it.currentMirrored) }
     }
 
+    fun toggleMirrorMode() {
+        simState.update {
+            val nextMode = !it.isMirrorMode
+            it.copy(
+                isMirrorMode = nextMode,
+                selectedTool = if (nextMode && it.selectedTool == TileType.EMPTY) TileType.BELT else it.selectedTool
+            )
+        }
+    }
+
+    fun clearSelectedCell() {
+        simState.update { it.copy(selectedCell = null) }
+    }
+
+    fun mirrorCell(pt: GridPoint) {
+        val state = simState.value
+        val existing = state.board[pt] ?: return
+        if (!existing.type.supportsMirror) return
+        onStopPlayback()
+
+        val newBoard = state.board.toMutableMap()
+        pushUndoSnapshot(state.board)
+        val flipped = existing.copy(mirrored = !existing.mirrored)
+        newBoard[pt] = flipped
+        commitBoard(
+            newBoard = newBoard,
+            nextCurrentMirrored = flipped.mirrored,
+            nextSelectedCell = pt
+        )
+    }
+
+    fun rotateCell(pt: GridPoint) {
+        val state = simState.value
+        val existing = state.board[pt] ?: return
+        if (!existing.type.isRotatable) return
+        onStopPlayback()
+
+        val newBoard = state.board.toMutableMap()
+        pushUndoSnapshot(state.board)
+        val rotated = existing.copy(direction = existing.direction.turnRight())
+        newBoard[pt] = rotated
+        if (rotated.type == TileType.BELT || rotated.type.isWriter) {
+            DnaSimulator.autoOrientAdjacentNodes(newBoard, state.level, pt, rotated.direction)
+        }
+        commitBoard(
+            newBoard = newBoard,
+            nextCurrentDir = rotated.direction,
+            nextSelectedCell = if (rotated.type.supportsMirror) pt else null
+        )
+    }
+
     fun onCellTap(pt: GridPoint) {
         val state = simState.value
         if (pt == state.level.entry || pt == state.level.exit) return
         onStopPlayback()
 
         val existing = state.board[pt]
+        if (state.isMirrorMode) {
+            if (existing != null && existing.type.supportsMirror) {
+                mirrorCell(pt)
+            } else {
+                simState.update { it.copy(selectedCell = null) }
+            }
+            return
+        }
+
         val newBoard = state.board.toMutableMap()
         pushUndoSnapshot(state.board)
 
         var nextCurrentDir = state.currentDirection
+        var nextSelectedCell: GridPoint? = null
         when {
             state.selectedTool == TileType.EMPTY -> {
                 newBoard.remove(pt)
@@ -63,6 +130,9 @@ class BoardEditController(
                 val rotated = existing.copy(direction = existing.direction.turnRight())
                 newBoard[pt] = rotated
                 nextCurrentDir = rotated.direction
+                if (rotated.type.supportsMirror) {
+                    nextSelectedCell = pt
+                }
                 if (rotated.type == TileType.BELT || rotated.type.isWriter) {
                     DnaSimulator.autoOrientAdjacentNodes(newBoard, state.level, pt, rotated.direction)
                 }
@@ -81,13 +151,20 @@ class BoardEditController(
                 if (DnaSimulator.isAutoOrientableNode(state.selectedTool)) {
                     nextCurrentDir = placedDir
                 }
+                if (state.selectedTool.supportsMirror) {
+                    nextSelectedCell = pt
+                }
                 if (state.selectedTool == TileType.BELT || state.selectedTool.isWriter) {
                     DnaSimulator.autoOrientAdjacentNodes(newBoard, state.level, pt, placedDir)
                 }
             }
         }
 
-        commitBoard(newBoard, nextCurrentDir = nextCurrentDir)
+        commitBoard(
+            newBoard = newBoard,
+            nextCurrentDir = nextCurrentDir,
+            nextSelectedCell = nextSelectedCell
+        )
     }
 
     fun onBeltDrag(from: GridPoint?, to: GridPoint, direction: Direction) {
@@ -99,8 +176,7 @@ class BoardEditController(
         var changed = false
         if (from != null && from != state.level.entry && from != state.level.exit) {
             val fromExisting = newBoard[from]
-            val preserveFrom = fromExisting != null &&
-                (DnaSimulator.isAutoOrientableNode(fromExisting.type) || fromExisting.type == TileType.BRIDGE)
+            val preserveFrom = fromExisting != null && DnaSimulator.isPreservedNodeOnBeltDrag(fromExisting.type)
             if (!preserveFrom) {
                 newBoard[from] = GridCell(TileType.BELT, direction)
                 changed = true
@@ -108,8 +184,7 @@ class BoardEditController(
         }
         if (to != state.level.entry && to != state.level.exit) {
             val toExisting = newBoard[to]
-            val preserveTo = toExisting != null &&
-                (DnaSimulator.isAutoOrientableNode(toExisting.type) || toExisting.type == TileType.BRIDGE)
+            val preserveTo = toExisting != null && DnaSimulator.isPreservedNodeOnBeltDrag(toExisting.type)
             if (!preserveTo) {
                 newBoard[to] = GridCell(TileType.BELT, direction)
                 changed = true
@@ -126,7 +201,12 @@ class BoardEditController(
 
         if (changed) {
             pushUndoSnapshot(state.board)
-            commitBoard(newBoard, nextCurrentDir = direction, clearDots = true)
+            commitBoard(
+                newBoard = newBoard,
+                nextCurrentDir = direction,
+                nextSelectedCell = null,
+                clearDots = true
+            )
         }
     }
 
@@ -154,7 +234,14 @@ class BoardEditController(
             newBoard.remove(pt)
         } else {
             if (newBoard[pt] == placedCell) {
-                simState.update { it.copy(selectedTool = tool, currentDirection = placedDir) }
+                simState.update {
+                    it.copy(
+                        selectedTool = tool,
+                        currentDirection = placedDir,
+                        isMirrorMode = false,
+                        selectedCell = if (tool.supportsMirror) pt else null
+                    )
+                }
                 return
             }
             pushUndoSnapshot(state.board)
@@ -168,6 +255,8 @@ class BoardEditController(
             newBoard = newBoard,
             nextSelectedTool = if (tool != TileType.EMPTY) tool else state.selectedTool,
             nextCurrentDir = if (DnaSimulator.isAutoOrientableNode(tool)) placedDir else state.currentDirection,
+            nextSelectedCell = if (tool.supportsMirror) pt else null,
+            nextIsMirrorMode = false,
             clearDots = true
         )
     }
@@ -184,6 +273,7 @@ class BoardEditController(
         val newBoard = state.board.toMutableMap()
         pushUndoSnapshot(state.board)
 
+        var nextSelectedCell: GridPoint? = null
         if (to == null) {
             newBoard.remove(from)
         } else {
@@ -199,12 +289,19 @@ class BoardEditController(
             }
             val movedCell = moving.copy(direction = placedDir)
             newBoard[to] = movedCell
+            if (movedCell.type.supportsMirror) {
+                nextSelectedCell = to
+            }
             if (movedCell.type == TileType.BELT || movedCell.type.isWriter) {
                 DnaSimulator.autoOrientAdjacentNodes(newBoard, state.level, to, placedDir)
             }
         }
 
-        commitBoard(newBoard, clearDots = true)
+        commitBoard(
+            newBoard = newBoard,
+            nextSelectedCell = nextSelectedCell,
+            clearDots = true
+        )
     }
 
     fun undo() {
@@ -217,6 +314,7 @@ class BoardEditController(
                 board = prev,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
+                selectedCell = it.selectedCell?.takeIf { pt -> prev[pt]?.type?.supportsMirror == true },
                 activeTrace = null,
                 activeStepIndex = -1,
                 failedCaseResult = null,
@@ -239,6 +337,7 @@ class BoardEditController(
                 board = next,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
+                selectedCell = it.selectedCell?.takeIf { pt -> next[pt]?.type?.supportsMirror == true },
                 activeTrace = null,
                 activeStepIndex = -1,
                 failedCaseResult = null,
@@ -256,7 +355,7 @@ class BoardEditController(
         if (current.isEmpty()) return
         onStopPlayback()
         pushUndoSnapshot(current)
-        commitBoard(emptyMap(), clearDots = true)
+        commitBoard(emptyMap(), nextSelectedCell = null, clearDots = true)
     }
 
     fun applyImportedBoard(importedBoard: Map<GridPoint, GridCell>): Map<GridPoint, GridCell> {
@@ -267,7 +366,7 @@ class BoardEditController(
             it.x in 0 until state.level.width && it.y in 0 until state.level.height &&
                 it != state.level.entry && it != state.level.exit
         }
-        commitBoard(clamped, clearDots = true)
+        commitBoard(clamped, nextSelectedCell = null, clearDots = true)
         return clamped
     }
 
@@ -309,6 +408,9 @@ class BoardEditController(
         newBoard: Map<GridPoint, GridCell>,
         nextSelectedTool: TileType? = null,
         nextCurrentDir: Direction? = null,
+        nextCurrentMirrored: Boolean? = null,
+        nextSelectedCell: GridPoint? = null,
+        nextIsMirrorMode: Boolean? = null,
         clearDots: Boolean = false
     ) {
         val level = simState.value.level
@@ -318,6 +420,9 @@ class BoardEditController(
                 board = newBoard,
                 selectedTool = nextSelectedTool ?: it.selectedTool,
                 currentDirection = nextCurrentDir ?: it.currentDirection,
+                currentMirrored = nextCurrentMirrored ?: it.currentMirrored,
+                selectedCell = nextSelectedCell,
+                isMirrorMode = nextIsMirrorMode ?: it.isMirrorMode,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = redoStack.isNotEmpty(),
                 activeTrace = null,
